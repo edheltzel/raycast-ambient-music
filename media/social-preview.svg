@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+<defs>
+<radialGradient id="bg" cx="78%" cy="50%" r="75%"><stop offset="0" stop-color="#2C2F52"/><stop offset="1" stop-color="#171928"/></radialGradient>
+</defs>
+<rect width="1280" height="640" fill="url(#bg)"/>
+<g fill="none" stroke="#A48CF2">
+<circle cx="980" cy="320" r="560" stroke-width="6" opacity=".05"/>
+<circle cx="980" cy="320" r="430" stroke-width="8" opacity=".09"/>
+<circle cx="980" cy="320" r="310" stroke-width="12" opacity=".18"/>
+<circle cx="980" cy="320" r="210" stroke-width="16" opacity=".38"/>
+<circle cx="980" cy="320" r="122" stroke-width="20" opacity=".7"/>
+<circle cx="980" cy="320" r="56" stroke-width="22"/>
+</g>
+<circle cx="980" cy="320" r="22" fill="#37F499"/>
+<g font-family="Inter, 'SF Pro Text', Helvetica, sans-serif">
+<text x="96" y="196" font-size="26" font-weight="600" letter-spacing="4" fill="#37F499">RAYCAST EXTENSION</text>
+<text x="92" y="292" font-size="92" font-weight="700" fill="#F4F2FF" letter-spacing="-2">Ambient Music</text>
+<text x="96" y="362" font-size="32" font-weight="400" fill="#C9C2EE">Calm music made on your Mac as it plays.</text>
+<text x="96" y="406" font-size="32" font-weight="400" fill="#C9C2EE">Never loops. Lives in your menu bar.</text>
+<g font-size="22" font-weight="500" fill="#A48CF2">
+<rect x="96" y="460" width="132" height="44" rx="22" fill="#A48CF2" fill-opacity=".14"/><text x="162" y="489" text-anchor="middle">24 styles</text>
+<rect x="244" y="460" width="196" height="44" rx="22" fill="#A48CF2" fill-opacity=".14"/><text x="342" y="489" text-anchor="middle">Noise for focus</text>
+<rect x="456" y="460" width="210" height="44" rx="22" fill="#A48CF2" fill-opacity=".14"/><text x="561" y="489" text-anchor="middle">Describe your own</text>
+</g>
+<text x="96" y="568" font-size="22" font-weight="400" fill="#7E78A8">github.com/edheltzel/raycast-ambient-music</text>
+</g>
+</svg>
