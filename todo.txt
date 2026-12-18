@@ -3,3 +3,4 @@
 x 2026-12-18 2026-12-18 Capture Store screenshots into metadata/ (2000x1250) before Store submission +ambientmusic report:metadata/ status:done
 x 2026-12-18 2026-12-18 Confirm the Raycast account username matches author edheltzel (npx ray login, then npx ray profile) +ambientmusic report:npx-ray-profile-edheltzel status:done
 x 2026-12-18 2026-12-18 Open the Store PR with npm run publish after screenshots and the author check; remove todo.txt and done.txt from the PR copy +ambientmusic pr:https://github.com/raycast/extensions/pull/35487 status:done
+2026-12-18 Sleep timer that stops the music by itself for the next release issue:https://github.com/edheltzel/raycast-ambient-music/issues/1 +ambientmusic
