@@ -15,10 +15,6 @@ function run(argv) {
     return s.isNil() ? "" : ObjC.unwrap(s);
   };
   const write = (path, text) => $(text).writeToFileAtomicallyEncodingError(path, true, $.NSUTF8StringEncoding, null);
-  const mtime = (path) => {
-    const a = fm.attributesOfItemAtPathError(path, null);
-    return a.isNil() ? 0 : ObjC.unwrap(a.objectForKey("NSFileModificationDate").timeIntervalSince1970);
-  };
 
   write(pidFile, pid);
 
@@ -37,7 +33,7 @@ function run(argv) {
   view.loadHTMLStringBaseURL($(read(page)), $.NSURL.URLWithString("https://localhost/"));
 
   const done = function () {};
-  let seen = -1;
+  let seen = "";
   let asleep = null;
   let idle = 0;
   let loaded = false;
@@ -54,9 +50,8 @@ function run(argv) {
     const raw = read(playerFile);
     if (!raw) break;
     const sleeping = !!$.CGDisplayIsAsleep($.CGMainDisplayID());
-    const at = mtime(playerFile);
-    if (at !== seen || sleeping !== asleep) {
-      seen = at;
+    if (raw !== seen || sleeping !== asleep) {
+      seen = raw;
       asleep = sleeping;
       let p = null;
       try {
@@ -72,8 +67,9 @@ function run(argv) {
       }
     }
     if (live || n % 10 === 0) view.evaluateJavaScriptCompletionHandler("window.__pump();0", done);
-    if (idle && n - idle > 300) break;
-    if (n % 10 === 0) write(statusFile, JSON.stringify({ pid: Number(pid), at: Date.now(), page: ObjC.unwrap(view.title) || "" }));
+    if (idle && n - idle > 3000) break;
+    if (n % 10 === 0)
+      write(statusFile, JSON.stringify({ pid: Number(pid), at: Date.now(), page: ObjC.unwrap(view.title) || "" }));
   }
   if (read(pidFile).trim() === pid) fm.removeItemAtPathError(pidFile, null);
   fm.removeItemAtPathError(statusFile, null);

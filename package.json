@@ -3,7 +3,7 @@
   "name": "ambient-music",
   "title": "Ambient Music",
   "description": "Calm ambient music generated on your Mac as it plays, so it never loops. Runs from the menu bar, follows your agents and chimes when something waits for you.",
-  "icon": "ambient-music.png",
+  "icon": "icon.png",
   "author": "edheltzel",
   "platforms": [
     "macOS"
@@ -32,7 +32,7 @@
       "name": "toggle",
       "title": "Play or Stop Ambient Music",
       "subtitle": "Ambient Music",
-      "description": "Play or stop the ambient music. Give it a hotkey such as ⌥⌘P.",
+      "description": "Play or stop the ambient music. Its subtitle always says whether the music is on. Give it a hotkey such as ⌥⌘P.",
       "mode": "no-view",
       "keywords": [
         "play",

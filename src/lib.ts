@@ -1,5 +1,5 @@
 import { environment, getPreferenceValues, launchCommand, LaunchType } from "@raycast/api";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BUILT_IN } from "./styles-data";
@@ -45,6 +45,7 @@ export type State = {
   favs: string[];
   crew: number;
   chime: { n: number; k: number };
+  changed: number;
 };
 
 export type Link = { host: string; path: string; href: string; t: "sc" | "au"; src: string };
@@ -65,6 +66,7 @@ const dir = environment.supportPath;
 const stateFile = join(dir, "state.json");
 const playerFile = join(dir, "player.json");
 const pidFile = join(dir, "host.pid");
+const statusFile = join(dir, "status.json");
 
 const DEFAULTS: State = {
   playing: false,
@@ -74,6 +76,7 @@ const DEFAULTS: State = {
   favs: [],
   crew: 0,
   chime: { n: 0, k: 0 },
+  changed: 0,
 };
 
 const ints = (s: unknown) =>
@@ -162,6 +165,7 @@ export function readState(): State {
     favs: Array.isArray(raw.favs) ? raw.favs.filter((x) => typeof x === "string") : [],
     crew: raw.crew ? 1 : 0,
     chime: { n: chime.n, k: chime.k ? 1 : 0 },
+    changed: Number(raw.changed) || 0,
   };
 }
 
@@ -226,22 +230,58 @@ export function sync(state: State) {
 }
 
 export function writeState(patch: Partial<State>): State {
-  const next = { ...readState(), ...patch };
+  const old = readState();
+  const next = { ...old, ...patch };
   next.volume = numv(next.volume);
+  if (next.playing !== old.playing) next.changed = Date.now();
   put(stateFile, JSON.stringify(next));
   sync(next);
   return next;
 }
 
-export async function refreshMenuBar() {
+async function background(name: string, context?: Record<string, boolean>) {
   try {
-    await launchCommand({ name: "menu-bar", type: LaunchType.Background });
+    await launchCommand({ name, type: LaunchType.Background, context });
   } catch {
     return;
   }
 }
 
+export const refreshToggle = () => background("toggle", { refresh: true });
+
+export const refreshMenuBar = () => Promise.all([background("menu-bar"), refreshToggle()]);
+
 export const toggle = () => writeState({ playing: !readState().playing });
+
+export function stuck(state: State) {
+  if (state.playing || Date.now() - state.changed < 8000 || !hostAlive()) return false;
+  try {
+    const status = JSON.parse(readFileSync(statusFile, "utf8"));
+    const level: number[] = JSON.parse(status.page).level || [];
+    if (Date.now() - status.at > 5000 || !level.some((v) => v > 0)) return false;
+  } catch {
+    return false;
+  }
+  put(pidFile, "0");
+  return true;
+}
+
+export function silentBecause(state: State): string | null {
+  if (!state.playing) return null;
+  const link = linkOf(currentStyle(state));
+  if (state.volume === 0 && !(link && link.t === "au")) return "the music volume is 0%";
+  try {
+    const out = execFileSync("/usr/bin/osascript", ["-e", "get volume settings"], { timeout: 1500, encoding: "utf8" });
+    if (/output muted:true/.test(out)) return "your Mac is muted";
+    if (/output volume:0\b/.test(out)) return "your Mac's volume is all the way down";
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export const summary = (state: State) =>
+  state.playing ? "Now playing " + currentStyle(state).label + ". Press ↵ to stop" : "Music is off. Press ↵ to play";
 
 export const pick = (id: string) => writeState({ style: id, playing: true });
 

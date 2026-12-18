@@ -88,7 +88,7 @@ export default function Command() {
         subtitle={s.desc}
         keywords={[s.group, s.id].concat(nz ? [NOISE[nz.color].name, "noise"] : [])}
         accessories={[
-          ...(on ? [{ tag: { value: state.playing ? "Playing" : "Selected", color: Color.Green } }] : []),
+          ...(on ? [{ tag: state.playing ? { value: "Playing", color: Color.Green } : { value: "Last Played" } }] : []),
           ...(nz
             ? [
                 {
@@ -103,9 +103,9 @@ export default function Command() {
           <ActionPanel>
             <ActionPanel.Section>
               {on && state.playing ? (
-                <Action title="Stop" icon={Icon.Stop} onAction={() => apply(toggle())} />
+                <Action title="Stop Music" icon={Icon.Stop} onAction={() => apply(toggle())} />
               ) : (
-                <Action title="Play" icon={Icon.Play} onAction={() => apply(pick(s.id))} />
+                <Action title={"Play " + s.label} icon={Icon.Play} onAction={() => apply(pick(s.id))} />
               )}
               <Action
                 title={fav ? "Remove from Favorites" : "Add to Favorites"}
@@ -113,6 +113,14 @@ export default function Command() {
                 shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
                 onAction={() => apply(toggleFavorite(s.id))}
               />
+              {on && state.playing ? null : (
+                <Action
+                  title={state.playing ? "Stop Music" : "Play " + cur.label}
+                  icon={state.playing ? Icon.Stop : Icon.Play}
+                  shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+                  onAction={() => apply(toggle())}
+                />
+              )}
               {link ? <Action.OpenInBrowser url={link.href} shortcut={Keyboard.Shortcut.Common.Open} /> : null}
             </ActionPanel.Section>
             <ActionPanel.Section title={"Volume " + state.volume + "%"}>
@@ -168,7 +176,9 @@ export default function Command() {
 
   return (
     <List
-      navigationTitle={(state.playing ? "Playing " + cur.label : "Stopped") + " · " + state.volume + "%"}
+      navigationTitle={
+        (state.playing ? "Now playing: " + cur.label : "Music is off") + " · Volume " + state.volume + "%"
+      }
       searchBarPlaceholder="Filter styles…"
       searchBarAccessory={
         <List.Dropdown tooltip="Noise" value={filter} onChange={setFilter}>
