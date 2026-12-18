@@ -146,7 +146,7 @@ export default function Command() {
                 onPop={reload}
               />
               <Action.Push
-                title="Play a Link"
+                title="Play Audio Link"
                 icon={Icon.Link}
                 shortcut={{ modifiers: ["cmd"], key: "l" }}
                 target={<PlayLink />}
@@ -176,9 +176,6 @@ export default function Command() {
 
   return (
     <List
-      navigationTitle={
-        (state.playing ? "Now playing: " + cur.label : "Music is off") + " · Volume " + state.volume + "%"
-      }
       searchBarPlaceholder="Filter styles…"
       searchBarAccessory={
         <List.Dropdown tooltip="Noise" value={filter} onChange={setFilter}>

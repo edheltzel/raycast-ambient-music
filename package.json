@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ambient-music",
   "title": "Ambient Music",
-  "description": "Calm ambient music generated on your Mac as it plays, so it never loops. Runs from the menu bar, follows your agents and chimes when something waits for you.",
+  "description": "Play calm, never-looping generative ambient music and white, pink or brown noise from the menu bar, and create new styles with AI.",
   "icon": "icon.png",
   "author": "edheltzel",
   "platforms": [
@@ -16,8 +16,7 @@
   "commands": [
     {
       "name": "menu-bar",
-      "title": "Ambient Music Menu Bar",
-      "subtitle": "Ambient Music",
+      "title": "Ambient Music Player",
       "description": "Play, stop, set the volume and pick a style from the menu bar. The music keeps playing in the background.",
       "mode": "menu-bar",
       "interval": "1m",
@@ -31,7 +30,6 @@
     {
       "name": "toggle",
       "title": "Play or Stop Ambient Music",
-      "subtitle": "Ambient Music",
       "description": "Play or stop the ambient music. Its subtitle always says whether the music is on. Give it a hotkey such as ⌥⌘P.",
       "mode": "no-view",
       "keywords": [
@@ -44,7 +42,6 @@
     {
       "name": "styles",
       "title": "Browse Ambient Music Styles",
-      "subtitle": "Ambient Music",
       "description": "Browse the 24 styles in four groups, plus Favorites and Yours. Filter by name or noise color, favorite a style, and remove your own.",
       "mode": "view",
       "keywords": [
@@ -57,8 +54,7 @@
     },
     {
       "name": "describe",
-      "title": "Describe Your Own Music",
-      "subtitle": "Ambient Music",
+      "title": "Create Ambient Music Style",
       "description": "Describe a mood and AI writes a new style for the same instruments, listed under Yours.",
       "mode": "view",
       "keywords": [
@@ -70,9 +66,8 @@
     },
     {
       "name": "play-link",
-      "title": "Play a Link",
-      "subtitle": "Ambient Music",
-      "description": "Play a SoundCloud track or playlist, internet radio, or a direct audio link.",
+      "title": "Play Audio Link",
+      "description": "Play a SoundCloud track or playlist, internet radio, or a direct audio link in Ambient Music.",
       "mode": "view",
       "keywords": [
         "soundcloud",
@@ -84,7 +79,6 @@
     {
       "name": "set-volume",
       "title": "Set Ambient Music Volume",
-      "subtitle": "Ambient Music",
       "description": "Set the ambient music volume from 0 to 100.",
       "mode": "no-view",
       "arguments": [
@@ -99,7 +93,6 @@
     {
       "name": "agent-signal",
       "title": "Send Agent Signal",
-      "subtitle": "Ambient Music",
       "description": "Tell the music what your coding agent is doing. Call it from agent hooks: working makes the music livelier, done and waiting play a chime.",
       "mode": "no-view",
       "arguments": [
@@ -247,8 +240,8 @@
     },
     {
       "name": "menuBarTitle",
-      "title": "Player Position",
-      "description": "What the menu bar shows.",
+      "title": "Menu Bar Title",
+      "description": "What the menu bar shows while music plays.",
       "type": "dropdown",
       "required": false,
       "default": "name",
@@ -287,12 +280,12 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.16.1"
+    "@raycast/api": "^2.18.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "26.6.5",
-    "@types/react": "19.3.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
     "eslint": "^10.13.0",
     "prettier": "^3.9.10",
     "typescript": "^6.0.3"

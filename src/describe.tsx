@@ -35,7 +35,6 @@ export default function Describe() {
   return (
     <Form
       isLoading={busy}
-      navigationTitle="Describe Your Own Music"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Write It" icon={Icon.Wand} onSubmit={submit} />

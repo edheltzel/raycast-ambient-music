@@ -18,7 +18,6 @@ export default function PlayLink() {
 
   return (
     <Form
-      navigationTitle="Play a Link"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add and Play" icon={Icon.Link} onSubmit={submit} />

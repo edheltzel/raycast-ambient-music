@@ -123,7 +123,7 @@ export default function Command() {
       ))}
       <MenuBarExtra.Section>
         <MenuBarExtra.Item icon={Icon.Wand} title="Describe Your Own" onAction={() => run("describe")} />
-        <MenuBarExtra.Item icon={Icon.Link} title="Play a Link" onAction={() => run("play-link")} />
+        <MenuBarExtra.Item icon={Icon.Link} title="Play Audio Link" onAction={() => run("play-link")} />
         <MenuBarExtra.Item icon={Icon.Music} title="Browse Styles" onAction={() => run("styles")} />
         <MenuBarExtra.Item icon={Icon.Gear} title="Settings" onAction={openExtensionPreferences} />
       </MenuBarExtra.Section>

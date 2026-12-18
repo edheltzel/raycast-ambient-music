@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs><clipPath id="tile"><rect width="512" height="512" rx="116"/></clipPath><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#171928"/><stop offset="1" stop-color="#252A52"/></linearGradient>
+<linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A48CF2" stop-opacity=".12"/><stop offset=".7" stop-color="#A48CF2"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#37F499" stop-opacity=".12"/><stop offset=".7" stop-color="#37F499"/></linearGradient></defs>
+<g clip-path="url(#tile)"><rect width="512" height="512" fill="url(#bg)"/>
+<rect x="104" y="190" width="40" height="132" rx="20" fill="url(#v)"/>
+<rect x="170" y="124" width="40" height="246" rx="20" fill="url(#v)"/>
+<rect x="236" y="92" width="40" height="312" rx="20" fill="url(#g)"/>
+<rect x="302" y="152" width="40" height="194" rx="20" fill="url(#v)"/>
+<rect x="368" y="208" width="40" height="96" rx="20" fill="url(#v)"/>
+<ellipse cx="256" cy="446" rx="150" ry="16" fill="none" stroke="#A48CF2" stroke-width="10" opacity=".4"/></g>
+</svg>

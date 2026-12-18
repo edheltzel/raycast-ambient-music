@@ -6,14 +6,16 @@ This is the Raycast version of the [Ambient music morph for Empryo](https://gith
 
 ## Install
 
+Install **Ambient Music** from the Raycast Store, then run **Ambient Music Player** once to put the player in the menu bar.
+
+To run it from source:
+
 ```sh
 git clone https://github.com/edheltzel/raycast-ambient-music.git
 cd raycast-ambient-music
 npm install
 npm run dev
 ```
-
-`npm run dev` adds the extension to Raycast. You can stop it afterwards and the extension stays. Then run **Ambient Music Menu Bar** once to put the player in the menu bar.
 
 ## Features
 
@@ -32,11 +34,11 @@ npm run dev
 
 | Command | What it does |
 |---|---|
-| Ambient Music Menu Bar | The player in the menu bar. |
+| Ambient Music Player | The player in the menu bar. |
 | Play or Stop Ambient Music | Plays or stops. Made for a hotkey. |
 | Browse Ambient Music Styles | All styles with search, a noise filter, favorites and volume. |
-| Describe Your Own Music | Writes a new style from a description. |
-| Play a Link | Adds a SoundCloud or audio link and plays it. |
+| Create Ambient Music Style | Writes a new style from a description. |
+| Play Audio Link | Adds a SoundCloud or audio link and plays it. |
 | Set Ambient Music Volume | Sets the volume, 0 to 100. |
 | Send Agent Signal | Tells the music an agent is working, done, or waiting. |
 
@@ -45,7 +47,7 @@ npm run dev
 There are two ways to make a style from a description:
 
 - **In Raycast AI**: mention the extension in AI Chat or Quick AI, for example `@ambient-music make me rain on a greenhouse roof, a slow Rhodes, no drums`. Raycast AI picks the values and the style starts playing. This needs Raycast Pro.
-- **Describe Your Own Music command**: type the description in the form. It uses Raycast AI when you have it. Without it, it uses a Claude Code or Codex subscription found on your Mac (the `claude` or `codex` command line tool). Pick one under the extension preference **Describe Your Own With**.
+- **Create Ambient Music Style command**: type the description in the form. It uses Raycast AI when you have it. Without it, it uses a Claude Code or Codex subscription found on your Mac (the `claude` or `codex` command line tool). Pick one under the extension preference **Describe Your Own With**.
 
 New styles are listed under **Yours**. Hold ⌥ in the menu bar menu to remove one, or use the Remove action in Browse Ambient Music Styles.
 
