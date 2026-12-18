@@ -1,5 +1,5 @@
 2026-12-18 Run the extension in Raycast and check menu bar, deeplink signal and Raycast AI tools by hand +ambientmusic
 2026-12-18 Listen to a SoundCloud link and an audio stream through the hidden player +ambientmusic
-2026-12-18 Capture Store screenshots into metadata/ (2000x1250) before Store submission +ambientmusic
+x 2026-12-18 2026-12-18 Capture Store screenshots into metadata/ (2000x1250) before Store submission +ambientmusic report:metadata/ status:done
 x 2026-12-18 2026-12-18 Confirm the Raycast account username matches author edheltzel (npx ray login, then npx ray profile) +ambientmusic report:npx-ray-profile-edheltzel status:done
-2026-12-18 Open the Store PR with npm run publish after screenshots and the author check; remove todo.txt and done.txt from the PR copy +ambientmusic
+x 2026-12-18 2026-12-18 Open the Store PR with npm run publish after screenshots and the author check; remove todo.txt and done.txt from the PR copy +ambientmusic pr:https://github.com/raycast/extensions/pull/35487 status:done
