@@ -91,4 +91,4 @@ Raycast extensions cannot play generated sound themselves. The extension starts 
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT
