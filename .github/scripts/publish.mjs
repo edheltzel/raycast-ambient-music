@@ -117,6 +117,7 @@ try {
     renameSync(join(root, file), join(stash, file));
     moved.push(file);
   }
+  await new Promise((done) => setTimeout(done, 50));
   if (!cancelled) {
     child = spawn("npx", ["@raycast/api@latest", "publish"], { cwd: root, stdio: "inherit" });
     code = await new Promise((done) => {

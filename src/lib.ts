@@ -177,7 +177,7 @@ export function readStoredState(): State {
 
 export function readState(): State {
   const state = readStoredState();
-  if (state.playing && Date.now() - state.changed > 10000 && !hostAlive()) return { ...state, playing: false };
+  if (state.playing && !hostAlive()) return { ...state, playing: false };
   return state;
 }
 
@@ -258,7 +258,7 @@ export function writeState(patch: Partial<State>): State {
   if (next.playing !== old.playing) next.changed = Date.now();
   put(stateFile, JSON.stringify(next));
   sync(next, start);
-  return next;
+  return { ...next, playing: start };
 }
 
 async function background(name: string, context?: Record<string, boolean>) {
