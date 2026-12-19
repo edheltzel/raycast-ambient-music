@@ -194,7 +194,7 @@ function hostPid() {
     if (!pid) return 0;
     process.kill(pid, 0);
     const command = execFileSync("/bin/ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8", timeout: 1500 });
-    return command.includes(hostFile) ? pid : 0;
+    return command.startsWith("/usr/bin/osascript -l JavaScript " + hostFile + " ") ? pid : 0;
   } catch {
     return 0;
   }
@@ -266,7 +266,10 @@ export const refreshToggle = () => background("toggle", { refresh: true });
 
 export const refreshMenuBar = () => Promise.all([background("menu-bar"), refreshToggle()]);
 
-export const toggle = () => writeState({ playing: !readState().playing });
+export function toggle() {
+  const state = readState();
+  return writeState({ playing: !(state.playing && hostAlive()) });
+}
 
 export function reap(state: State) {
   if (state.playing || Date.now() - state.changed < 10000) return;

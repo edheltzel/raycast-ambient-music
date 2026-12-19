@@ -54,7 +54,11 @@ export default function Describe() {
       />
       <Form.Description
         title="Written By"
-        text={who ? PROVIDER_NAME[who] : "No AI found. Use Raycast Pro, or install Claude Code or Codex."}
+        text={
+          who
+            ? PROVIDER_NAME[who]
+            : "No AI found. Use Raycast Pro, or pick Claude Code or Codex in the extension preferences."
+        }
       />
     </Form>
   );

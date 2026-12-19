@@ -38,7 +38,7 @@ Install **Ambient Music** from the Raycast Store, then run **Ambient Music Playe
 There are two ways to make a style from a description:
 
 - **In Raycast AI**: mention the extension in AI Chat or Quick AI, for example `@ambient-music make me rain on a greenhouse roof, a slow Rhodes, no drums`. Raycast AI picks the values and the style starts playing. This needs Raycast Pro.
-- **Create Ambient Music Style command**: type the description in the form. It uses Raycast AI when you have it. Without it, it uses a Claude Code or Codex subscription found on your Mac (the `claude` or `codex` command line tool). Pick one under the extension preference **Describe Your Own With**.
+- **Create Ambient Music Style command**: type the description in the form. It uses Raycast AI when you have it. Or pick a Claude Code or Codex subscription already installed on your Mac (the `claude` or `codex` command line tool) under the extension preference **Describe Your Own With**. They only run when you pick them there.
 
 New styles are listed under **Yours**. Hold ⌥ in the menu bar menu to remove one, or use the Remove action in Browse Ambient Music Styles.
 
@@ -78,7 +78,7 @@ For Claude Code, call `working` from a `UserPromptSubmit` hook, `done` from a `S
 
 ## How it works
 
-Raycast extensions cannot play generated sound themselves. The extension starts a small hidden helper (run by the `osascript` that ships with macOS) which loads the sound engine in an invisible web view. Commands write what should play to a file in the extension's support folder and the helper follows it. Every Ambient Music command and the menu bar renew a short lease while music plays. The helper quits within about 3 seconds of Stop, and on its own 2.5 minutes after the last renewal, so nothing is left running if you quit Raycast or disable the extension. Keep the Ambient Music Player in your menu bar so the music keeps its lease.
+Raycast extensions cannot play generated sound themselves. The extension starts a small hidden helper (run by the `osascript` that ships with macOS) which loads the sound engine in an invisible web view. Commands write what should play to a file in the extension's support folder and the helper follows it. Every Ambient Music command and the menu bar renew a short lease while music plays. The helper quits within about 3 seconds of Stop, and on its own 2.5 minutes after the last renewal, so nothing is left running if you quit Raycast or disable the extension. Keep the Ambient Music Player in your menu bar, with background refresh on (Raycast turns it on the first time you open that command), so the music keeps its lease.
 
 ## License
 

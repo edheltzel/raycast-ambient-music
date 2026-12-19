@@ -1,5 +1,5 @@
-import { spawnSync } from "node:child_process";
-import { lstatSync, mkdtempSync, readdirSync, renameSync, statSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, lstatSync, mkdtempSync, readdirSync, renameSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -86,26 +86,34 @@ const moved = [];
 
 function restore() {
   while (moved.length) {
-    const f = moved.pop();
-    renameSync(join(stash, f), join(root, f));
-    git("update-index", "--no-skip-worktree", f);
+    const { file, flagged } = moved.pop();
+    const from = join(stash, file);
+    if (existsSync(join(root, file))) {
+      console.error("Not restoring " + file + ": a new one exists. Your copy is at " + from);
+      if (!flagged) git("update-index", "--no-skip-worktree", file);
+      continue;
+    }
+    renameSync(from, join(root, file));
+    if (!flagged) git("update-index", "--no-skip-worktree", file);
   }
 }
 
-for (const sig of ["SIGINT", "SIGTERM"])
-  process.on(sig, () => {
-    restore();
-    process.exit(130);
-  });
-
 let code = 1;
 try {
-  for (const f of aside) {
-    git("update-index", "--skip-worktree", f);
-    renameSync(join(root, f), join(stash, f));
-    moved.push(f);
+  for (const file of aside) {
+    const flagged = git("ls-files", "-v", "--", file).stdout.startsWith("S ");
+    moved.push({ file, flagged });
+    if (git("update-index", "--skip-worktree", file).status !== 0) throw new Error("git could not skip " + file);
+    renameSync(join(root, file), join(stash, file));
   }
-  code = spawnSync("npx", ["@raycast/api@latest", "publish"], { cwd: root, stdio: "inherit" }).status ?? 1;
+  const child = spawn("npx", ["@raycast/api@latest", "publish"], { cwd: root, stdio: "inherit" });
+  const forward = (sig) => () => child.kill(sig);
+  process.on("SIGINT", forward("SIGINT"));
+  process.on("SIGTERM", forward("SIGTERM"));
+  code = await new Promise((done) => {
+    child.on("error", () => done(1));
+    child.on("close", (status) => done(status ?? 1));
+  });
 } finally {
   restore();
 }
