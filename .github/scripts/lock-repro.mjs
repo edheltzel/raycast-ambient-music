@@ -33,7 +33,7 @@ writeFileSync(
     bundle +
     '";' +
     "const [, , op] = process.argv;" +
-    'try { if (op === "play") writeState({ playing: true }); if (op === "stop") writeState({ playing: false }); if (op === "volume") setVolume(55); if (op === "volume61") setVolume(61); if (op === "hold") locked(() => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000)); console.log(op + " ok"); }' +
+    'try { if (op === "play") writeState({ playing: true }); if (op === "stop") writeState({ playing: false }); if (op === "volume") setVolume(55); if (op === "volume61") setVolume(61); if (op === "hold") locked(() => { console.log("held"); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000); }); console.log(op + " ok"); }' +
     'catch (e) { console.log(op + " failed: " + e.message); }',
 );
 
@@ -44,6 +44,11 @@ const run = (op) =>
     const c = spawn("node", [worker, op], { env });
     c.stdout.on("data", (d) => (out += d));
     c.on("close", () => done(out.trim()));
+  });
+const hold = () =>
+  new Promise((done) => {
+    const c = spawn("node", [worker, "hold"], { env, stdio: ["ignore", "pipe", "ignore"] });
+    c.stdout.on("data", (d) => String(d).includes("held") && done(c));
   });
 const helpers = () =>
   spawnSync("pgrep", ["-f", join(support, "host.js")], { encoding: "utf8" })
@@ -61,8 +66,8 @@ const check = (label, ok, detail) => {
 const plays = await Promise.all([run("play"), run("play"), run("play"), run("play")]);
 await sleep(1);
 check(
-  "4 simultaneous Plays leave one helper",
-  helpers().length === 1,
+  "4 simultaneous Plays all succeed and leave one helper",
+  plays.every((p) => p === "play ok") && helpers().length === 1,
   plays.join(", ") + "; helpers=" + helpers().length,
 );
 
@@ -76,8 +81,7 @@ check(
 );
 check("helper is gone after the race", helpers().length === 0, "helpers=" + helpers().length);
 
-const holder = spawn("node", [worker, "hold"], { env, stdio: "ignore" });
-await sleep(1);
+const holder = await hold();
 holder.kill("SIGKILL");
 const began = Date.now();
 const afterCrash = await run("volume61");
@@ -88,8 +92,7 @@ check(
   afterCrash + ", volume=" + volume + " in " + (Date.now() - began) + "ms",
 );
 
-const blocker = spawn("node", [worker, "hold"], { env, stdio: "ignore" });
-await sleep(1);
+const blocker = await hold();
 const busy = await run("volume");
 blocker.kill("SIGKILL");
 check(

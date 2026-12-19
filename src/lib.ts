@@ -1,6 +1,6 @@
 import { environment, getPreferenceValues, launchCommand, LaunchType } from "@raycast/api";
-import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { closeSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HOST_JS, PLAYER_HTML } from "./host-files";
 import { BUILT_IN } from "./styles-data";
@@ -275,49 +275,19 @@ export function sync(state: State, start = state.playing) {
 }
 
 const lockFile = join(dir, "lock");
-const alivePid = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
-
-function sweepMarkers() {
-  for (const name of readdirSync(dir)) {
-    const m = name.match(/^lock\.held\.(\d+)\./);
-    if (m && !alivePid(Number(m[1]))) rmSync(join(dir, name), { force: true });
-  }
-}
-
 export function locked<T>(run: () => T): T {
   mkdirSync(dir, { recursive: true });
-  sweepMarkers();
-  const marker = join(dir, "lock.held." + process.pid + "." + Math.random().toString(36).slice(2));
-  const child = spawn(
-    "/usr/bin/lockf",
-    ["-t", String(LOCK_WAIT_MS / 1000), lockFile, "/bin/sh", "-c", 'echo > "$0"; read _', marker],
-    { stdio: ["pipe", "ignore", "ignore"] },
-  );
-  child.on("error", () => {});
-  const release = () => {
-    child.stdin?.destroy();
-    child.kill("SIGTERM");
-    rmSync(marker, { force: true });
-  };
-  const until = Date.now() + LOCK_WAIT_MS + 300;
-  while (!existsSync(marker)) {
-    if (Date.now() > until) {
-      release();
-      throw new HelperError("Another Ambient Music command is busy. Try again.");
-    }
-    pause(5);
-  }
+  const fd = openSync(lockFile, "a+");
   try {
+    const got = spawnSync("/usr/bin/lockf", ["-t", String(LOCK_WAIT_MS / 1000), "3"], {
+      stdio: ["ignore", "ignore", "ignore", fd],
+    });
+    if (got.status === 75) throw new HelperError("Another Ambient Music command is busy. Try again.");
+    if (got.status !== 0)
+      throw new Error("Could not lock the Ambient Music state (" + (got.error?.message ?? got.status) + ").");
     return run();
   } finally {
-    release();
+    closeSync(fd);
   }
 }
 
