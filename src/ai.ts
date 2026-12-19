@@ -51,7 +51,19 @@ const BINS: Record<string, string[]> = {
 
 const find = (name: string) => BINS[name].find((p) => existsSync(p));
 
-const KEEP = ["HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "SHELL", "CODEX_HOME", "CLAUDE_CONFIG_DIR"];
+const KEEP = [
+  "HOME",
+  "USER",
+  "LOGNAME",
+  "LANG",
+  "LC_ALL",
+  "TMPDIR",
+  "SHELL",
+  "CODEX_HOME",
+  "CLAUDE_CONFIG_DIR",
+  "ANTHROPIC_API_KEY",
+  "OPENAI_API_KEY",
+];
 const cleanEnv = (path: string) => {
   const env: Record<string, string> = { PATH: path };
   for (const k of KEEP) {
