@@ -296,7 +296,8 @@ export function locked<T>(run: () => T): T {
 }
 
 function writeLocked(patch: Partial<State>): State {
-  const old = readStoredState();
+  const stored = readStoredState();
+  const old = stored.playing && hostAlive() && mediaFinished(stored) ? { ...stored, playing: false } : stored;
   const wasLive = readState().playing;
   const start = patch.playing !== undefined ? patch.playing : wasLive;
   const next = { ...old, ...patch };
