@@ -6,6 +6,8 @@ import {
   launchCommand,
   open,
   openExtensionPreferences,
+  showToast,
+  Toast,
 } from "@raycast/api";
 import { useState } from "react";
 import {
@@ -42,16 +44,25 @@ const about = (s: Style) => {
   return s.desc + (nz ? " " + NOISE[nz.color].name + " noise, up to " + nz.top + "." : "");
 };
 
-const run = (name: string) => launchCommand({ name, type: LaunchType.UserInitiated });
+const run = async (name: string) => {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (e) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Could not open the command",
+      message: e instanceof Error ? e.message : String(e),
+    });
+  }
+};
 
 export default function Command() {
   const [state, setState] = useState<State>(boot);
   const prefs = getPreferenceValues<Preferences>();
   const cur = currentStyle(state);
   const link = linkOf(cur);
-  const system = !!link && link.t === "au";
   const near = Math.round(state.volume / 10) * 10;
-  const muted = state.playing && !system && state.volume === 0;
+  const muted = state.playing && state.volume === 0;
   const title = prefs.menuBarTitle === "name" && state.playing ? cur.label : undefined;
   const apply = (next: State) => {
     setState(next);
@@ -77,24 +88,16 @@ export default function Command() {
             onAction={() => apply(setVolume(30))}
           />
         ) : null}
-        {system ? (
-          <MenuBarExtra.Item
-            icon={Icon.SpeakerOn}
-            title="Volume: System"
-            tooltip="This link plays at full volume; use your system volume"
-          />
-        ) : (
-          <MenuBarExtra.Submenu icon={Icon.SpeakerOn} title={"Volume: " + state.volume + "%"}>
-            {[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((v) => (
-              <MenuBarExtra.Item
-                key={v}
-                icon={v === near ? Icon.Checkmark : undefined}
-                title={v + "%"}
-                onAction={() => apply(setVolume(v))}
-              />
-            ))}
-          </MenuBarExtra.Submenu>
-        )}
+        <MenuBarExtra.Submenu icon={Icon.SpeakerOn} title={"Volume: " + state.volume + "%"}>
+          {[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((v) => (
+            <MenuBarExtra.Item
+              key={v}
+              icon={v === near ? Icon.Checkmark : undefined}
+              title={v + "%"}
+              onAction={() => apply(setVolume(v))}
+            />
+          ))}
+        </MenuBarExtra.Submenu>
         {link ? (
           <MenuBarExtra.Item icon={Icon.Globe} title="Open in Browser" onAction={() => open(cur.url || "")} />
         ) : null}

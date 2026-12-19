@@ -186,19 +186,37 @@ function engine(q) {
   };
 }
 (() => {
-  let eng = null, q = null, chimeN = null, frame = null, src = '', vol = 30, kind = '';
-  const sendVol = () => { if (frame && frame.contentWindow && kind === 'sc') frame.contentWindow.postMessage(JSON.stringify({ method: 'setVolume', value: vol }), '*'); };
+  let eng = null, q = null, chimeN = null, frame = null, audio = null, src = '', vol = 30, kind = '';
+  const SC = 'https://w.soundcloud.com/player/?url=';
+  const sendVol = () => {
+    if (audio) audio.volume = Math.max(0, Math.min(1, vol / 100));
+    if (frame && frame.contentWindow && kind === 'sc') frame.contentWindow.postMessage(JSON.stringify({ method: 'setVolume', value: vol }), '*');
+  };
   const media = link => {
     const want = link ? link.src : '';
     if (want === src) return;
     src = want; kind = link ? link.t : '';
     if (frame) { frame.remove(); frame = null; }
+    if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); audio.remove(); audio = null; }
     if (!want) return;
-    frame = document.createElement('iframe');
-    frame.allow = 'autoplay; encrypted-media';
-    frame.onload = () => { sendVol(); setTimeout(sendVol, 1200); };
-    frame.src = want;
-    document.body.appendChild(frame);
+    if (kind === 'sc') {
+      if (want.indexOf(SC) !== 0) return;
+      frame = document.createElement('iframe');
+      frame.allow = 'autoplay';
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+      frame.onload = () => { sendVol(); setTimeout(sendVol, 1200); };
+      frame.src = want;
+      document.body.appendChild(frame);
+    } else {
+      audio = document.createElement('audio');
+      audio.autoplay = true;
+      audio.preload = 'auto';
+      audio.src = want;
+      document.body.appendChild(audio);
+      sendVol();
+      const pr = audio.play();
+      if (pr && pr.catch) pr.catch(() => {});
+    }
   };
   window.__amb = p => {
     if (!p || !p.style) return;

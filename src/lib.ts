@@ -268,8 +268,7 @@ export function stuck(state: State) {
 
 export function silentBecause(state: State): string | null {
   if (!state.playing) return null;
-  const link = linkOf(currentStyle(state));
-  if (state.volume === 0 && !(link && link.t === "au")) return "the music volume is 0%";
+  if (state.volume === 0) return "the music volume is 0%";
   try {
     const out = execFileSync("/usr/bin/osascript", ["-e", "get volume settings"], { timeout: 1500, encoding: "utf8" });
     if (/output muted:true/.test(out)) return "your Mac is muted";

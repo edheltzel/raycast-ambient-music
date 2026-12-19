@@ -8,15 +8,6 @@ This is the Raycast version of the [Ambient music morph for Empryo](https://gith
 
 Install **Ambient Music** from the Raycast Store, then run **Ambient Music Player** once to put the player in the menu bar.
 
-To run it from source:
-
-```sh
-git clone https://github.com/edheltzel/raycast-ambient-music.git
-cd raycast-ambient-music
-npm install
-npm run dev
-```
-
 ## Features
 
 - **Menu bar player**: play or stop, volume, and every style in one menu. The music keeps playing in the background after the menu closes.

@@ -51,6 +51,16 @@ const BINS: Record<string, string[]> = {
 
 const find = (name: string) => BINS[name].find((p) => existsSync(p));
 
+const KEEP = ["HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "SHELL", "CODEX_HOME", "CLAUDE_CONFIG_DIR"];
+const cleanEnv = (path: string) => {
+  const env: Record<string, string> = { PATH: path };
+  for (const k of KEEP) {
+    const v = process.env[k];
+    if (v) env[k] = v;
+  }
+  return env;
+};
+
 function cli(bin: string, args: string[]) {
   const path = [
     join(home, ".local/bin"),
@@ -68,37 +78,53 @@ function cli(bin: string, args: string[]) {
       {
         timeout: 120000,
         maxBuffer: 4 * 1024 * 1024,
-        env: { ...process.env, PATH: path },
+        env: cleanEnv(path),
         cwd: environment.supportPath,
       },
       (err, stdout) => (err ? reject(err) : resolve(stdout)),
     );
-    if (child.stdin) child.stdin.end();
+    if (child.stdin) {
+      child.stdin.on("error", () => {});
+      child.stdin.end();
+    }
   });
 }
 
 export function provider(): "raycast" | "claude" | "codex" | null {
   const want = getPreferenceValues<Preferences>().aiProvider;
   if (want === "claude" || want === "codex") return find(want) ? want : null;
-  if (environment.canAccess(AI)) return "raycast";
-  if (find("claude")) return "claude";
-  if (find("codex")) return "codex";
-  return null;
+  return environment.canAccess(AI) ? "raycast" : null;
 }
 
 export const PROVIDER_NAME = { raycast: "Raycast AI", claude: "Claude Code", codex: "Codex" };
 
 export async function writeStyle(description: string): Promise<Record<string, unknown>> {
   const who = provider();
-  if (!who)
-    throw new Error(
-      "No AI found. Use Raycast Pro, or install Claude Code or Codex and pick it in the extension preferences.",
-    );
+  if (!who) throw new Error("No AI found. Use Raycast Pro, or pick Claude Code or Codex in the extension preferences.");
   const prompt = SPEC + description.trim();
   let text = "";
   if (who === "raycast") text = await AI.ask(prompt, { creativity: "medium" });
-  else if (who === "claude") text = await cli(find("claude") as string, ["-p", prompt, "--output-format", "text"]);
-  else text = await cli(find("codex") as string, ["exec", "--skip-git-repo-check", prompt]);
+  else if (who === "claude")
+    text = await cli(find("claude") as string, [
+      "-p",
+      prompt,
+      "--output-format",
+      "text",
+      "--tools",
+      "",
+      "--no-session-persistence",
+      "--permission-mode",
+      "dontAsk",
+    ]);
+  else
+    text = await cli(find("codex") as string, [
+      "exec",
+      "--skip-git-repo-check",
+      "--ephemeral",
+      "--sandbox",
+      "read-only",
+      prompt,
+    ]);
   const a = text.indexOf("{");
   const b = text.lastIndexOf("}");
   if (a < 0 || b <= a) throw new Error(PROVIDER_NAME[who] + " did not return a style. Try again.");
