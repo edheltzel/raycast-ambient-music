@@ -29,7 +29,8 @@ import {
 } from "./lib";
 
 function boot(): State {
-  const { state, error } = bootState(!!getPreferenceValues<Preferences>().autoplay);
+  const { state, error, reconciled } = bootState(!!getPreferenceValues<Preferences>().autoplay);
+  if (reconciled) refreshToggle();
   if (error) showToast({ style: Toast.Style.Failure, title: "Could not start the music", message: error });
   return state;
 }

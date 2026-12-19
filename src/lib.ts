@@ -326,29 +326,42 @@ export const passiveState = (): State => {
   }
 };
 
-export function bootState(autoplay: boolean): { state: State; error?: string } {
+export type Boot = { state: State; error?: string; reconciled: boolean };
+
+export function bootState(autoplay: boolean): Boot {
   try {
     return bootLocked(autoplay);
   } catch (e) {
-    return { state: readState(), error: e instanceof Error ? e.message : String(e) };
+    return { state: readState(), error: e instanceof Error ? e.message : String(e), reconciled: false };
   }
 }
 
-function bootLocked(autoplay: boolean): { state: State; error?: string } {
+function mediaFinished() {
+  try {
+    const status = JSON.parse(readFileSync(statusFile, "utf8"));
+    return Date.now() - status.at < 5000 && JSON.parse(status.page).done === true;
+  } catch {
+    return false;
+  }
+}
+
+function bootLocked(autoplay: boolean): Boot {
   return locked(() => {
     const stored = readStoredState();
     stuck(stored);
     reap(stored);
+    if (stored.playing && hostAlive() && mediaFinished())
+      return { state: writeLocked({ playing: false }), reconciled: true };
     if (stored.playing && !hostAlive() && !autoplay)
-      return { state: writeLocked({ playing: false, changed: stored.changed }) };
+      return { state: writeLocked({ playing: false, changed: stored.changed }), reconciled: true };
     const start = stored.playing && (autoplay || hostAlive());
     try {
       sync(stored, start);
     } catch (e) {
       const state = writeLocked({ playing: false, changed: stored.changed });
-      return { state, error: e instanceof Error ? e.message : String(e) };
+      return { state, error: e instanceof Error ? e.message : String(e), reconciled: true };
     }
-    return { state: readState() };
+    return { state: readState(), reconciled: false };
   });
 }
 

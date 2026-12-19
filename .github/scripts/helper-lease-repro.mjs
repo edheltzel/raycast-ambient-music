@@ -17,11 +17,40 @@ const hostFile = join(dir, "host.js");
 const pageFile = join(dir, "player.html");
 writeFileSync(hostFile, grab("HOST_JS"));
 writeFileSync(pageFile, grab("PLAYER_HTML"));
-const style = { id: "repro", scale: "0 2 4", prog: "0", wave: "sine", chord: 4, beat: 0.5, root: 40 };
+const style = {
+  id: "repro",
+  label: "Repro",
+  group: "Bloom",
+  desc: "",
+  root: 40,
+  scale: "0 2 4",
+  prog: "0",
+  chord: 4,
+  cutoff: 1000,
+  pad: 0.5,
+  wave: "sine",
+  ping: 0,
+  pingOct: 1,
+  pluck: 0,
+  bell: 0,
+  bass: 0,
+  noise: 0,
+  noiseCut: 1000,
+  drum: 0,
+  wet: 0.3,
+  delay: 0.5,
+  fb: 0.3,
+  beat: 0.5,
+  ncol: "mix",
+};
+const link =
+  mode === "media"
+    ? { host: "127.0.0.1", path: "/x.mp3", href: "http://127.0.0.1:1/x.mp3", t: "au", src: "http://127.0.0.1:1/x.mp3" }
+    : null;
 const player = (playing) =>
   writeFileSync(
     join(dir, "player.json"),
-    JSON.stringify({ playing, style, volume: 0, quality: "light", crew: 0, chime: { n: 0, k: 0 } }),
+    JSON.stringify({ playing, style, volume: 0, quality: "light", link, crew: 0, chime: { n: 0, k: 0 } }),
   );
 const lease = () => writeFileSync(join(dir, "lease"), String(Date.now()));
 const alive = (pid) => {
@@ -45,6 +74,17 @@ await sleep(3);
 console.log("mode=" + mode + " lease=" + leaseSeconds + "s");
 console.log("pgrep after start:  " + pg());
 if (!alive(child.pid)) throw new Error("helper did not start");
+
+if (mode === "media") {
+  await sleep(4);
+  const status = JSON.parse(readFileSync(join(dir, "status.json"), "utf8"));
+  const page = JSON.parse(status.page);
+  console.log("page after a failing audio link: done=" + page.done + " link=" + page.link);
+  child.kill("SIGTERM");
+  await sleep(1);
+  console.log("pgrep after exit:   " + pg());
+  process.exit(page.done === true ? 0 : 1);
+}
 
 if (mode === "stop") {
   player(false);
