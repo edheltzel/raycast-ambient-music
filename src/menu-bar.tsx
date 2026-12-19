@@ -23,7 +23,8 @@ import {
   refreshToggle,
   removeStyle,
   setVolume,
-  toggle,
+  play,
+  stop,
   bootState,
 } from "./lib";
 
@@ -82,7 +83,7 @@ export default function Command() {
         <MenuBarExtra.Item
           icon={state.playing ? Icon.Stop : Icon.Play}
           title={state.playing ? "Stop Music" : "Play " + cur.label}
-          onAction={() => apply(() => toggle())}
+          onAction={() => apply(() => (state.playing ? stop() : play()))}
         />
         {muted ? (
           <MenuBarExtra.Item

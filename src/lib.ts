@@ -309,7 +309,10 @@ function writeLocked(patch: Partial<State>): State {
   return live;
 }
 
-export const writeState = (patch: Partial<State>): State => locked(() => writeLocked(patch));
+type Patch = Partial<State> | ((stored: State) => Partial<State>);
+
+export const writeState = (patch: Patch): State =>
+  locked(() => writeLocked(typeof patch === "function" ? patch(readStoredState()) : patch));
 
 export const passiveState = (): State => {
   try {
@@ -360,7 +363,11 @@ export const refreshToggle = () => background("toggle", { refresh: true });
 
 export const refreshMenuBar = () => Promise.all([background("menu-bar"), refreshToggle()]);
 
-export const toggle = () => writeState({ playing: !readState().playing });
+export const play = () => writeState({ playing: true });
+
+export const stop = () => writeState({ playing: false });
+
+export const toggle = () => writeState(() => ({ playing: !readState().playing }));
 
 export function reap(state: State) {
   if (state.playing || Date.now() - state.changed < 10000) return;
@@ -401,19 +408,23 @@ export const pick = (id: string) => writeState({ style: id, playing: true });
 
 export const setVolume = (v: number) => writeState({ volume: numv(v) });
 
+export const bumpVolume = (by: number) => writeState((s) => ({ volume: numv(s.volume + by) }));
+
 export function toggleFavorite(id: string) {
-  const favs = readState().favs;
-  return writeState({ favs: favs.indexOf(id) >= 0 ? favs.filter((x) => x !== id) : favs.concat([id]) });
+  return writeState((s) => ({
+    favs: s.favs.indexOf(id) >= 0 ? s.favs.filter((x) => x !== id) : s.favs.concat([id]),
+  }));
 }
 
 export function removeStyle(id: string) {
-  const state = readState();
-  const patch: Partial<State> = {
-    custom: state.custom.filter((r) => r.id !== id),
-    favs: state.favs.filter((x) => x !== id),
-  };
-  if (state.style === id) patch.style = DEFAULTS.style;
-  return writeState(patch);
+  return writeState((state) => {
+    const patch: Partial<State> = {
+      custom: state.custom.filter((r) => r.id !== id),
+      favs: state.favs.filter((x) => x !== id),
+    };
+    if (state.style === id) patch.style = DEFAULTS.style;
+    return patch;
+  });
 }
 
 export function addLink(url: string): { state?: State; error?: string } {
@@ -439,7 +450,7 @@ export function addLink(url: string): { state?: State; error?: string } {
     desc: "Plays from " + link.host.replace(/^www[.]/, "") + ".",
     url: link.href,
   };
-  return { state: writeState({ custom: readState().custom.concat([rec]), style: id, playing: true }) };
+  return { state: writeState((s) => ({ custom: s.custom.concat([rec]), style: id, playing: true })) };
 }
 
 const RANGE: Record<string, [number, number]> = {
@@ -462,8 +473,6 @@ const RANGE: Record<string, [number, number]> = {
 };
 
 export function addCustom(raw: Record<string, unknown>): { state: State; style: Style } {
-  const state = readState();
-  const taken = allStyles(state).map((s) => s.id);
   const label = String(raw.label || raw.id || "My style")
     .trim()
     .slice(0, 20);
@@ -472,9 +481,7 @@ export function addCustom(raw: Record<string, unknown>): { state: State; style: 
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "") || "my-style";
-  let id = base;
-  for (let i = 2; taken.indexOf(id) >= 0; i++) id = base + "-" + i;
-  const rec: CustomRecord = { id, label, desc: String(raw.desc || "Your own style.").trim() };
+  const rec: CustomRecord = { id: base, label, desc: String(raw.desc || "Your own style.").trim() };
   Object.keys(RANGE).forEach((k) => {
     const n = Number(raw[k]);
     if (raw[k] === undefined || raw[k] === null || raw[k] === "" || !isFinite(n)) return;
@@ -484,15 +491,22 @@ export function addCustom(raw: Record<string, unknown>): { state: State; style: 
   if (ints(raw.prog).length) rec.prog = ints(raw.prog).join(" ");
   if (WAVES.indexOf(String(raw.wave)) >= 0) rec.wave = String(raw.wave);
   if (String(raw.ncol) in NOISE) rec.ncol = String(raw.ncol);
-  const next = writeState({ custom: state.custom.concat([rec]), style: id, playing: true });
+  const next = writeState((state) => {
+    const taken = allStyles(state).map((s) => s.id);
+    let id = base;
+    for (let i = 2; taken.indexOf(id) >= 0; i++) id = base + "-" + i;
+    rec.id = id;
+    return { custom: state.custom.concat([rec]), style: id, playing: true };
+  });
   return { state: next, style: currentStyle(next) };
 }
 
 export function signal(kind: string) {
-  const state = readState();
-  if (kind === "working") return writeState({ crew: 1 });
-  if (kind === "waiting") return writeState({ chime: { n: state.chime.n + 1, k: 1 } });
-  return writeState({ crew: 0, chime: { n: state.chime.n + 1, k: 0 } });
+  return writeState((state) => {
+    if (kind === "working") return { crew: 1 };
+    if (kind === "waiting") return { chime: { n: state.chime.n + 1, k: 1 } };
+    return { crew: 0, chime: { n: state.chime.n + 1, k: 0 } };
+  });
 }
 
 export function grouped(state: State) {

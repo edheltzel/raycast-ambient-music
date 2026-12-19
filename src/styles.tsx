@@ -25,9 +25,10 @@ import {
   readState,
   refreshMenuBar,
   removeStyle,
-  setVolume,
+  bumpVolume,
+  play,
+  stop,
   passiveState,
-  toggle,
   toggleFavorite,
 } from "./lib";
 import PlayLink from "./play-link";
@@ -112,7 +113,7 @@ export default function Command() {
           <ActionPanel>
             <ActionPanel.Section>
               {on && state.playing ? (
-                <Action title="Stop Music" icon={Icon.Stop} onAction={() => apply(() => toggle())} />
+                <Action title="Stop Music" icon={Icon.Stop} onAction={() => apply(() => stop())} />
               ) : (
                 <Action title={"Play " + s.label} icon={Icon.Play} onAction={() => apply(() => pick(s.id))} />
               )}
@@ -127,7 +128,7 @@ export default function Command() {
                   title={state.playing ? "Stop Music" : "Play " + cur.label}
                   icon={state.playing ? Icon.Stop : Icon.Play}
                   shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
-                  onAction={() => apply(() => toggle())}
+                  onAction={() => apply(() => (state.playing ? stop() : play()))}
                 />
               )}
               {link ? <Action.OpenInBrowser url={link.href} shortcut={Keyboard.Shortcut.Common.Open} /> : null}
@@ -137,13 +138,13 @@ export default function Command() {
                 title="Volume up"
                 icon={Icon.SpeakerUp}
                 shortcut={{ modifiers: ["cmd"], key: "=" }}
-                onAction={() => apply(() => setVolume(state.volume + 5))}
+                onAction={() => apply(() => bumpVolume(5))}
               />
               <Action
                 title="Volume Down"
                 icon={Icon.SpeakerDown}
                 shortcut={{ modifiers: ["cmd"], key: "-" }}
-                onAction={() => apply(() => setVolume(state.volume - 5))}
+                onAction={() => apply(() => bumpVolume(-5))}
               />
             </ActionPanel.Section>
             <ActionPanel.Section>

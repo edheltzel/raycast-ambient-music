@@ -29,11 +29,11 @@ const support = join(work, "support");
 const worker = join(work, "worker.mjs");
 writeFileSync(
   worker,
-  'import { writeState, setVolume, locked } from "' +
+  'import { writeState, setVolume, toggleFavorite, locked } from "' +
     bundle +
     '";' +
     "const [, , op] = process.argv;" +
-    'try { if (op === "play") writeState({ playing: true }); if (op === "stop") writeState({ playing: false }); if (op === "volume") setVolume(55); if (op === "volume61") setVolume(61); if (op === "hold") locked(() => { console.log("held"); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000); }); console.log(op + " ok"); }' +
+    'try { if (op === "play") writeState({ playing: true }); if (op === "stop") writeState({ playing: false }); if (op === "volume") setVolume(55); if (op === "favA") toggleFavorite("a"); if (op === "favB") toggleFavorite("b"); if (op === "volume61") setVolume(61); if (op === "hold") locked(() => { console.log("held"); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000); }); console.log(op + " ok"); }' +
     'catch (e) { console.log(op + " failed: " + e.message); }',
 );
 
@@ -71,13 +71,26 @@ check(
   plays.join(", ") + "; helpers=" + helpers().length,
 );
 
-await Promise.all([run("stop"), run("volume"), run("volume"), run("stop")]);
+const raced = await Promise.all([run("stop"), run("volume"), run("volume"), run("stop")]);
 await sleep(8);
+const stored = JSON.parse(readFileSync(join(support, "state.json"), "utf8"));
 const player = JSON.parse(readFileSync(join(support, "player.json"), "utf8"));
 check(
   "Stop racing Volume leaves playing=false in the player file",
   player.playing === false,
   "playing=" + player.playing,
+);
+check(
+  "all four racing commands succeed and the volume is saved",
+  raced.join() === "stop ok,volume ok,volume ok,stop ok" && stored.volume === 55 && player.volume === 55,
+  raced.join(", ") + "; volume=" + stored.volume,
+);
+const favs = await Promise.all([run("favA"), run("favB")]);
+const keptFavs = JSON.parse(readFileSync(join(support, "state.json"), "utf8")).favs;
+check(
+  "two simultaneous favorites are both kept",
+  favs.join() === "favA ok,favB ok" && keptFavs.length === 2,
+  "favs=" + keptFavs.join(","),
 );
 check("helper is gone after the race", helpers().length === 0, "helpers=" + helpers().length);
 
@@ -93,12 +106,13 @@ check(
 );
 
 const blocker = await hold();
+const waited = Date.now();
 const busy = await run("volume");
 blocker.kill("SIGKILL");
 check(
   "a live holder makes others wait, then fail with a message",
-  /failed: Another Ambient Music command is busy/.test(busy),
-  busy,
+  /failed: Another Ambient Music command is busy/.test(busy) && Date.now() - waited > 2500,
+  busy + " after " + (Date.now() - waited) + "ms",
 );
 
 spawnSync("pkill", ["-f", join(support, "host.js")]);
