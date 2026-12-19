@@ -60,8 +60,6 @@ export const NOISE: Record<NoiseColor, { name: string; color: string }> = {
   brown: { name: "Brown", color: "#a16207" },
   mix: { name: "Brown-white", color: "#c2a26b" },
 };
-const isNoiseColor = (v: string): v is NoiseColor => Object.hasOwn(NOISE, v);
-
 const hasStatus = (e: unknown): e is { status: number } =>
   typeof e === "object" && e !== null && "status" in e && typeof e.status === "number";
 
@@ -164,7 +162,7 @@ const hz = (k: number) => (k >= 1000 ? Math.round(k / 100) / 10 + " kHz" : Math.
 
 export function noiseOf(s: Style): { color: NoiseColor; top: string } | null {
   if (s.url || !(s.noise > 0)) return null;
-  const color: NoiseColor = isNoiseColor(s.ncol) ? s.ncol : "mix";
+  const color = (s.ncol in NOISE ? s.ncol : "mix") as NoiseColor;
   return { color, top: hz(s.noiseCut) };
 }
 
@@ -534,8 +532,7 @@ export function addCustom(raw: Record<string, unknown>): { state: State; style: 
   if (ints(raw.scale).length) rec.scale = ints(raw.scale).join(" ");
   if (ints(raw.prog).length) rec.prog = ints(raw.prog).join(" ");
   if (WAVES.indexOf(String(raw.wave)) >= 0) rec.wave = String(raw.wave);
-  const ncol = String(raw.ncol);
-  if (isNoiseColor(ncol)) rec.ncol = ncol;
+  if (String(raw.ncol) in NOISE) rec.ncol = String(raw.ncol);
   const next = writeState((state) => {
     const taken = allStyles(state).map((s) => s.id);
     let id = base;

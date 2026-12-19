@@ -53,12 +53,6 @@ const BINS: Record<Cli, readonly string[]> = {
 
 const find = (name: Cli) => BINS[name].find((p) => existsSync(p));
 
-const NO_AI = "No AI found. Use Raycast Pro, or pick Claude Code or Codex in the extension preferences.";
-
-const failNoAi = (): never => {
-  throw new Error(NO_AI);
-};
-
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 const KEEP = [
@@ -122,12 +116,12 @@ export const PROVIDER_NAME = { raycast: "Raycast AI", claude: "Claude Code", cod
 
 export async function writeStyle(description: string): Promise<Record<string, unknown>> {
   const who = provider();
-  if (!who) throw new Error(NO_AI);
+  if (!who) throw new Error("No AI found. Use Raycast Pro, or pick Claude Code or Codex in the extension preferences.");
   const prompt = SPEC + description.trim();
   let text = "";
   if (who === "raycast") text = await AI.ask(prompt, { creativity: "medium" });
   else if (who === "claude")
-    text = await cli(find("claude") ?? failNoAi(), [
+    text = await cli(find("claude") as string, [
       "-p",
       prompt,
       "--output-format",
@@ -139,7 +133,7 @@ export async function writeStyle(description: string): Promise<Record<string, un
       "dontAsk",
     ]);
   else
-    text = await cli(find("codex") ?? failNoAi(), [
+    text = await cli(find("codex") as string, [
       "exec",
       "--skip-git-repo-check",
       "--ephemeral",
