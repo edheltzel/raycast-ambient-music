@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,15 +40,15 @@ writeFileSync(
 );
 
 const env = { ...process.env, SUPPORT: support };
-const run = (op) =>
-  new Promise((done) => {
+const run = (op: string) =>
+  new Promise<string>((done) => {
     let out = "";
     const c = spawn("node", [worker, op], { env });
     c.stdout.on("data", (d) => (out += d));
     c.on("close", () => done(out.trim()));
   });
 const hold = () =>
-  new Promise((done) => {
+  new Promise<ChildProcess>((done) => {
     const c = spawn("node", [worker, "hold"], { env, stdio: ["ignore", "pipe", "ignore"] });
     c.stdout.on("data", (d) => String(d).includes("held") && done(c));
   });
@@ -57,10 +57,10 @@ const helpers = () =>
     .stdout.trim()
     .split("\n")
     .filter(Boolean);
-const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
+const sleep = (s: number) => new Promise<void>((r) => setTimeout(r, s * 1000));
 
 let failed = false;
-const check = (label, ok, detail) => {
+const check = (label: string, ok: boolean, detail?: string) => {
   console.log((ok ? "PASS " : "FAIL ") + label + (detail ? ": " + detail : ""));
   if (!ok) failed = true;
 };

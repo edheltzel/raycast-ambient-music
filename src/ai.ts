@@ -33,7 +33,9 @@ Pick values that match this description:
 `;
 
 const home = homedir();
-const BINS: Record<string, string[]> = {
+type Cli = "claude" | "codex";
+
+const BINS: Record<Cli, readonly string[]> = {
   claude: [
     join(home, ".local/bin/claude"),
     join(home, ".claude/local/claude"),
@@ -49,7 +51,15 @@ const BINS: Record<string, string[]> = {
   ],
 };
 
-const find = (name: string) => BINS[name].find((p) => existsSync(p));
+const find = (name: Cli) => BINS[name].find((p) => existsSync(p));
+
+const NO_AI = "No AI found. Use Raycast Pro, or pick Claude Code or Codex in the extension preferences.";
+
+const failNoAi = (): never => {
+  throw new Error(NO_AI);
+};
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 const KEEP = [
   "HOME",
@@ -102,7 +112,7 @@ function cli(bin: string, args: string[]) {
   });
 }
 
-export function provider(): "raycast" | "claude" | "codex" | null {
+export function provider(): "raycast" | Cli | null {
   const want = getPreferenceValues<Preferences>().aiProvider;
   if (want === "claude" || want === "codex") return find(want) ? want : null;
   return environment.canAccess(AI) ? "raycast" : null;
@@ -112,12 +122,12 @@ export const PROVIDER_NAME = { raycast: "Raycast AI", claude: "Claude Code", cod
 
 export async function writeStyle(description: string): Promise<Record<string, unknown>> {
   const who = provider();
-  if (!who) throw new Error("No AI found. Use Raycast Pro, or pick Claude Code or Codex in the extension preferences.");
+  if (!who) throw new Error(NO_AI);
   const prompt = SPEC + description.trim();
   let text = "";
   if (who === "raycast") text = await AI.ask(prompt, { creativity: "medium" });
   else if (who === "claude")
-    text = await cli(find("claude") as string, [
+    text = await cli(find("claude") ?? failNoAi(), [
       "-p",
       prompt,
       "--output-format",
@@ -129,7 +139,7 @@ export async function writeStyle(description: string): Promise<Record<string, un
       "dontAsk",
     ]);
   else
-    text = await cli(find("codex") as string, [
+    text = await cli(find("codex") ?? failNoAi(), [
       "exec",
       "--skip-git-repo-check",
       "--ephemeral",
@@ -146,7 +156,6 @@ export async function writeStyle(description: string): Promise<Record<string, un
   } catch {
     throw new Error(PROVIDER_NAME[who] + " returned a style that could not be read. Try again.");
   }
-  if (!style || typeof style !== "object" || Array.isArray(style))
-    throw new Error("The style came back empty. Try again.");
-  return style as Record<string, unknown>;
+  if (!isRecord(style)) throw new Error("The style came back empty. Try again.");
+  return style;
 }

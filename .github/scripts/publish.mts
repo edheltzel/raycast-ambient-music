@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { linkSync, lstatSync, mkdtempSync, readdirSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -38,8 +38,8 @@ const REQUIRED = ["package.json", "package-lock.json", "README.md", "assets/icon
 
 const REPO_ONLY = ["LICENSE", "todo.txt", "done.txt"];
 
-function walk(dir, base = "") {
-  const out = [];
+function walk(dir: string, base = ""): string[] {
+  const out: string[] = [];
   for (const name of readdirSync(dir)) {
     if (RAY_SKIPS.includes(name)) continue;
     const path = join(dir, name);
@@ -51,7 +51,7 @@ function walk(dir, base = "") {
   return out;
 }
 
-function safeIsFile(path) {
+function safeIsFile(path: string) {
   try {
     return statSync(path).isFile();
   } catch {
@@ -78,17 +78,16 @@ if (stray.length || missing.length) {
 console.log("\nStore check passed.");
 if (checkOnly) process.exit(0);
 
-const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
+const git = (...args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
 const stash = mkdtempSync(join(tmpdir(), "ambient-music-publish-"));
-const flagged = new Map();
-const moved = [];
-let child = null;
-let cancelled = null;
+const flagged = new Map<string, boolean>();
+const moved: string[] = [];
+let child: ChildProcess | null = null;
+let cancelled: NodeJS.Signals | null = null;
 
 function restore() {
   let failed = 0;
-  while (moved.length) {
-    const file = moved.pop();
+  for (let file = moved.pop(); file !== undefined; file = moved.pop()) {
     const from = join(stash, file);
     const to = join(root, file);
     try {
@@ -109,7 +108,7 @@ function restore() {
   return failed;
 }
 
-for (const sig of ["SIGINT", "SIGTERM"])
+for (const sig of ["SIGINT", "SIGTERM"] as const)
   process.on(sig, () => {
     cancelled = sig;
     if (child) child.kill(sig);
@@ -124,12 +123,13 @@ try {
     renameSync(join(root, file), join(stash, file));
     moved.push(file);
   }
-  await new Promise((done) => setTimeout(done, 50));
+  await new Promise<void>((done) => setTimeout(done, 50));
   if (!cancelled) {
-    child = spawn("npx", ["@raycast/api@latest", "publish"], { cwd: root, stdio: "inherit" });
-    code = await new Promise((done) => {
-      child.on("error", () => done(1));
-      child.on("close", (status) => done(status ?? 1));
+    const publisher = spawn("npx", ["@raycast/api@latest", "publish"], { cwd: root, stdio: "inherit" });
+    child = publisher;
+    code = await new Promise<number>((done) => {
+      publisher.on("error", () => done(1));
+      publisher.on("close", (status) => done(status ?? 1));
     });
   }
 } finally {

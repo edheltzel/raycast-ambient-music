@@ -6,7 +6,7 @@ import { join } from "node:path";
 const mode = process.argv[2] || "lease";
 const leaseSeconds = Number(process.argv[3]) || 150;
 const ts = readFileSync(new URL("../../src/host-files.ts", import.meta.url), "utf8");
-const grab = (name) => {
+const grab = (name: string) => {
   const m = ts.match(new RegExp("export const " + name + " = `([\\s\\S]*?)`;"));
   if (!m) throw new Error("cannot read " + name);
   return m[1];
@@ -47,13 +47,13 @@ const link =
   mode === "media"
     ? { host: "127.0.0.1", path: "/x.mp3", href: "http://127.0.0.1:1/x.mp3", t: "au", src: "http://127.0.0.1:1/x.mp3" }
     : null;
-const player = (playing) =>
+const player = (playing: boolean) =>
   writeFileSync(
     join(dir, "player.json"),
     JSON.stringify({ playing, style, volume: 0, quality: "light", link, session: 1, crew: 0, chime: { n: 0, k: 0 } }),
   );
 const lease = () => writeFileSync(join(dir, "lease"), String(Date.now()));
-const alive = (pid) => {
+const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
     return true;
@@ -62,7 +62,7 @@ const alive = (pid) => {
   }
 };
 const pg = () => spawnSync("pgrep", ["-fl", hostFile], { encoding: "utf8" }).stdout.trim() || "(none)";
-const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
+const sleep = (s: number) => new Promise<void>((r) => setTimeout(r, s * 1000));
 
 player(true);
 lease();
@@ -73,7 +73,8 @@ const started = Date.now();
 await sleep(3);
 console.log("mode=" + mode + " lease=" + leaseSeconds + "s");
 console.log("pgrep after start:  " + pg());
-if (!alive(child.pid)) throw new Error("helper did not start");
+const pid = child.pid;
+if (pid === undefined || !alive(pid)) throw new Error("helper did not start");
 
 if (mode === "media") {
   await sleep(4);
@@ -88,7 +89,7 @@ if (mode === "media") {
 
 if (mode === "stop") {
   player(false);
-  while (alive(child.pid) && Date.now() - started < 30000) await sleep(0.5);
+  while (alive(pid) && Date.now() - started < 30000) await sleep(0.5);
   console.log("exited " + ((Date.now() - started) / 1000).toFixed(1) + "s after start (stop written at 3s)");
 } else {
   if (mode === "renew") {
@@ -96,14 +97,14 @@ if (mode === "stop") {
     while (Date.now() < until) {
       lease();
       await sleep(leaseSeconds / 4);
-      if (!alive(child.pid)) throw new Error("helper exited while the lease was renewed");
+      if (!alive(pid)) throw new Error("helper exited while the lease was renewed");
     }
     console.log("alive after " + ((Date.now() - started) / 1000).toFixed(0) + "s of renewing: " + pg());
     console.log("renewing stopped");
   }
   const quit = Date.now();
-  while (alive(child.pid) && Date.now() - quit < (leaseSeconds + 30) * 1000) await sleep(1);
+  while (alive(pid) && Date.now() - quit < (leaseSeconds + 30) * 1000) await sleep(1);
   console.log("exited " + ((Date.now() - quit) / 1000).toFixed(1) + "s after the last lease write");
 }
 console.log("pgrep after exit:   " + pg());
-process.exit(alive(child.pid) ? 1 : 0);
+process.exit(alive(pid) ? 1 : 0);

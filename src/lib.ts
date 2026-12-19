@@ -53,13 +53,18 @@ export type State = {
 export type Link = { host: string; path: string; href: string; t: "sc" | "au"; src: string };
 
 export const GROUPS = ["Primordial", "Kindle", "Amnion", "Bloom"];
-export const DEFAULT_STYLE = BUILT_IN.find((s) => s.id === "deep-drift") as Style;
+export const DEFAULT_STYLE = BUILT_IN.find((s) => s.id === "deep-drift") ?? BUILT_IN[0];
 export const NOISE: Record<NoiseColor, { name: string; color: string }> = {
   white: { name: "White", color: "#d4d4d8" },
   pink: { name: "Pink", color: "#f472b6" },
   brown: { name: "Brown", color: "#a16207" },
   mix: { name: "Brown-white", color: "#c2a26b" },
 };
+const isNoiseColor = (v: string): v is NoiseColor => Object.hasOwn(NOISE, v);
+
+const hasStatus = (e: unknown): e is { status: number } =>
+  typeof e === "object" && e !== null && "status" in e && typeof e.status === "number";
+
 export const QUALITY = ["light", "balanced", "rich"];
 
 const WAVES = ["sine", "triangle", "sawtooth", "square"];
@@ -109,16 +114,16 @@ export function customStyles(list: unknown): Style[] {
   return (Array.isArray(list) ? list : [])
     .filter((r) => r && r.id && r.label)
     .map((r: CustomRecord) => {
-      const b: Record<string, string | number> = { ...DEFAULT_STYLE, desc: "Your own style." };
+      const picked: Record<string, string | number> = {};
       KEYS.forEach((k) => {
         const v = r[k];
         if (v === undefined || v === null || v === "") return;
         if (typeof DEFAULT_STYLE[k] === "number") {
           const n = Number(v);
-          if (isFinite(n)) b[k] = n;
-        } else b[k] = String(v);
+          if (isFinite(n)) picked[k] = n;
+        } else picked[k] = String(v);
       });
-      const s = b as unknown as Style;
+      const s: Style = Object.assign({ ...DEFAULT_STYLE, desc: "Your own style." }, picked);
       s.group = "Yours";
       s.url = r.url ? String(r.url) : "";
       if (!ints(s.scale).length) s.scale = DEFAULT_STYLE.scale;
@@ -159,7 +164,7 @@ const hz = (k: number) => (k >= 1000 ? Math.round(k / 100) / 10 + " kHz" : Math.
 
 export function noiseOf(s: Style): { color: NoiseColor; top: string } | null {
   if (s.url || !(s.noise > 0)) return null;
-  const color = (s.ncol in NOISE ? s.ncol : "mix") as NoiseColor;
+  const color: NoiseColor = isNoiseColor(s.ncol) ? s.ncol : "mix";
   return { color, top: hz(s.noiseCut) };
 }
 
@@ -217,7 +222,7 @@ function hostPid(strict = false) {
         // Match our exact command so a recycled pid is never mistaken for the helper or signalled.
         return command.startsWith("/usr/bin/osascript -l JavaScript " + hostFile + " ") ? pid : 0;
       } catch (e) {
-        if ((e as { status?: number }).status === 1) return 0;
+        if (hasStatus(e) && e.status === 1) return 0;
       }
     }
     return strict ? 0 : pid;
@@ -529,7 +534,8 @@ export function addCustom(raw: Record<string, unknown>): { state: State; style: 
   if (ints(raw.scale).length) rec.scale = ints(raw.scale).join(" ");
   if (ints(raw.prog).length) rec.prog = ints(raw.prog).join(" ");
   if (WAVES.indexOf(String(raw.wave)) >= 0) rec.wave = String(raw.wave);
-  if (String(raw.ncol) in NOISE) rec.ncol = String(raw.ncol);
+  const ncol = String(raw.ncol);
+  if (isNoiseColor(ncol)) rec.ncol = ncol;
   const next = writeState((state) => {
     const taken = allStyles(state).map((s) => s.id);
     let id = base;
@@ -540,7 +546,11 @@ export function addCustom(raw: Record<string, unknown>): { state: State; style: 
   return { state: next, style: currentStyle(next) };
 }
 
-export function signal(kind: string) {
+export type AgentEvent = "working" | "waiting" | "done";
+
+export const isAgentEvent = (v: string): v is AgentEvent => v === "working" || v === "waiting" || v === "done";
+
+export function signal(kind: AgentEvent) {
   return writeState((state) => {
     if (kind === "working") return { crew: 1 };
     if (kind === "waiting") return { chime: { n: state.chime.n + 1, k: 1 } };
