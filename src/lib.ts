@@ -207,8 +207,18 @@ function hostPid() {
     const pid = Number(readFileSync(pidFile, "utf8").trim());
     if (!pid) return 0;
     process.kill(pid, 0);
-    const command = execFileSync("/bin/ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8", timeout: 1500 });
-    return command.startsWith("/usr/bin/osascript -l JavaScript " + hostFile + " ") ? pid : 0;
+    for (let tries = 0; tries < 2; tries++) {
+      try {
+        const command = execFileSync("/bin/ps", ["-p", String(pid), "-o", "command="], {
+          encoding: "utf8",
+          timeout: 1500,
+        });
+        return command.startsWith("/usr/bin/osascript -l JavaScript " + hostFile + " ") ? pid : 0;
+      } catch (e) {
+        if ((e as { status?: number }).status === 1) return 0;
+      }
+    }
+    return pid;
   } catch {
     return 0;
   }
@@ -233,8 +243,12 @@ function startHost() {
   if (child.pid) put(pidFile, String(child.pid));
   child.unref();
   pause(START_CHECK_MS);
-  for (let tries = 0; tries < 3 && !hostAlive(); tries++) pause(100);
-  if (!hostAlive()) throw new HelperError("The audio helper stopped right after it started. Try again.");
+  let up = false;
+  for (let tries = 0; tries < 3 && !up; tries++) {
+    up = hostAlive();
+    if (!up) pause(100);
+  }
+  if (!up) throw new HelperError("The audio helper stopped right after it started. Try again.");
 }
 
 export function sync(state: State, start = state.playing) {
@@ -279,24 +293,27 @@ const alivePid = (pid: number) => {
   }
 };
 
-function takeStale(owner: string) {
+function takeDeadLock(owner: string) {
   const pid = Number(owner.split(":")[0]);
-  let age = 0;
+  if (!pid || alivePid(pid)) return;
+  const steal = lockDir + ".steal";
   try {
-    age = Date.now() - statSync(lockDir).mtimeMs;
+    mkdirSync(steal);
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
-    throw e;
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code !== "EEXIST") throw e;
+    try {
+      if (Date.now() - statSync(steal).mtimeMs > LOCK_STALE_MS) rmSync(steal, { recursive: true, force: true });
+    } catch {
+      return;
+    }
+    return;
   }
-  if (age < LOCK_STALE_MS && (!pid || alivePid(pid))) return;
-  const grave = lockDir + ".stale-" + process.pid + "-" + Date.now();
   try {
-    renameSync(lockDir, grave);
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
-    throw e;
+    if (ownerOf() === owner) rmSync(lockDir, { recursive: true, force: true });
+  } finally {
+    rmSync(steal, { recursive: true, force: true });
   }
-  rmSync(grave, { recursive: true, force: true });
 }
 
 function locked<T>(run: () => T): T {
@@ -311,7 +328,7 @@ function locked<T>(run: () => T): T {
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
     }
-    takeStale(ownerOf());
+    takeDeadLock(ownerOf());
     if (Date.now() > until) throw new HelperError("Another Ambient Music command is busy. Try again.");
     pause(25);
   }
@@ -342,14 +359,27 @@ function writeLocked(patch: Partial<State>): State {
 
 export const writeState = (patch: Partial<State>): State => locked(() => writeLocked(patch));
 
-export const passiveState = (): State =>
-  locked(() => {
-    const state = readState();
-    sync(state, state.playing);
-    return state;
-  });
+export const passiveState = (): State => {
+  try {
+    return locked(() => {
+      const state = readState();
+      sync(state, state.playing);
+      return state;
+    });
+  } catch {
+    return readState();
+  }
+};
 
 export function bootState(autoplay: boolean): { state: State; error?: string } {
+  try {
+    return bootLocked(autoplay);
+  } catch (e) {
+    return { state: readState(), error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+function bootLocked(autoplay: boolean): { state: State; error?: string } {
   return locked(() => {
     const stored = readStoredState();
     stuck(stored);

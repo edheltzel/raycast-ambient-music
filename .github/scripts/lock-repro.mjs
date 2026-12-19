@@ -82,7 +82,9 @@ const began = Date.now();
 const afterCrash = await run("volume");
 check(
   "a lock left by a dead process is taken at once",
-  Date.now() - began < 1500,
+  afterCrash === "volume ok" &&
+    JSON.parse(readFileSync(join(support, "state.json"), "utf8")).volume === 55 &&
+    Date.now() - began < 1500,
   afterCrash + " in " + (Date.now() - began) + "ms",
 );
 
