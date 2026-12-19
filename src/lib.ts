@@ -297,13 +297,14 @@ export function locked<T>(run: () => T): T {
 
 function writeLocked(patch: Partial<State>): State {
   const old = readStoredState();
-  const start = patch.playing !== undefined ? patch.playing : readState().playing;
+  const wasLive = readState().playing;
+  const start = patch.playing !== undefined ? patch.playing : wasLive;
   const next = { ...old, ...patch };
   next.volume = numv(next.volume);
   if (patch.changed === undefined && next.playing !== old.playing) next.changed = Date.now();
   if (
     patch.session === undefined &&
-    (patch.playing === true || (patch.style !== undefined && patch.style !== old.style))
+    ((patch.playing === true && !wasLive) || (patch.style !== undefined && patch.style !== old.style))
   )
     next.session = Date.now();
   put(stateFile, JSON.stringify(next));
@@ -429,7 +430,7 @@ export const summary = (state: State) =>
 export const pick = (id: string) =>
   writeState((s) => {
     requireStyle(s, id);
-    return { style: id, playing: true };
+    return { style: id, playing: true, session: Date.now() };
   });
 
 export function requireStyle(state: State, id: string) {

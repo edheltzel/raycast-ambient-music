@@ -288,7 +288,7 @@ function engine(q) {
   const media = link => {
     const want = link ? link.src : '';
     if (want === src) return;
-    src = want; kind = link ? link.t : ''; done = false;
+    src = want; kind = link ? link.t : '';
     if (frame) { frame.remove(); frame = null; }
     if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); audio.remove(); audio = null; }
     if (!want) return;
@@ -322,8 +322,8 @@ function engine(q) {
     const n = p.chime ? p.chime.n : 0;
     if (chimeN !== null && n !== chimeN && p.chimes) eng.chime(p.chime.k ? 1 : 0);
     chimeN = n;
-    if (p.session !== sess) { sess = p.session; media(null); }
-    media(p.playing && !p.away ? p.link : null);
+    if (p.session !== sess) { sess = p.session; done = false; media(null); }
+    media(p.playing && !p.away && !done ? p.link : null);
     sendVol();
   };
   let ticks = 0;
