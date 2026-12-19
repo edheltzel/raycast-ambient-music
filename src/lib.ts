@@ -186,7 +186,7 @@ export function readStoredState(): State {
 
 export function readState(): State {
   const state = readStoredState();
-  if (state.playing && !hostAlive()) return { ...state, playing: false };
+  if (state.playing && (!hostAlive() || mediaFinished(state))) return { ...state, playing: false };
   return state;
 }
 
