@@ -302,7 +302,7 @@ function writeLocked(patch: Partial<State>): State {
   try {
     sync(live, start);
   } catch (e) {
-    put(stateFile, JSON.stringify({ ...old, playing: false, changed: Date.now() }));
+    put(stateFile, JSON.stringify({ ...old, playing: false }));
     sync({ ...old, playing: false }, false);
     throw e;
   }
@@ -418,7 +418,7 @@ export const toggleOnce = (debounceMs: number): ToggleResult =>
   locked(() => {
     const stored = readStoredState();
     if (Date.now() - stored.changed < debounceMs) return { state: readState(), skipped: true };
-    return { state: writeLocked({ playing: !readState().playing }), skipped: false };
+    return { state: writeLocked({ playing: !readState().playing, changed: Date.now() }), skipped: false };
   });
 
 export const setVolume = (v: number) => writeState({ volume: numv(v) });
@@ -426,9 +426,10 @@ export const setVolume = (v: number) => writeState({ volume: numv(v) });
 export const bumpVolume = (by: number) => writeState((s) => ({ volume: numv(s.volume + by) }));
 
 export function setFavorite(id: string, on: boolean) {
-  return writeState((s) => ({
-    favs: on ? s.favs.filter((x) => x !== id).concat([id]) : s.favs.filter((x) => x !== id),
-  }));
+  return writeState((s) => {
+    if (on) requireStyle(s, id);
+    return { favs: on ? s.favs.filter((x) => x !== id).concat([id]) : s.favs.filter((x) => x !== id) };
+  });
 }
 
 export function removeStyle(id: string) {

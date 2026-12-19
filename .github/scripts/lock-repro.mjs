@@ -33,7 +33,7 @@ writeFileSync(
     bundle +
     '";' +
     "const [, , op] = process.argv;" +
-    'try { if (op === "play") writeState({ playing: true }); if (op === "stop") writeState({ playing: false }); if (op === "volume") setVolume(55); if (op === "favA") setFavorite("a", true); if (op === "favB") setFavorite("b", true); if (op === "volume61") setVolume(61); if (op === "hold") locked(() => { console.log("held"); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000); }); console.log(op + " ok"); }' +
+    'try { if (op === "play") writeState({ playing: true }); if (op === "stop") writeState({ playing: false }); if (op === "volume") setVolume(55); if (op === "favA") setFavorite("deep-drift", true); if (op === "favB") setFavorite("star-cruise", true); if (op === "volume61") setVolume(61); if (op === "hold") locked(() => { console.log("held"); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000); }); console.log(op + " ok"); }' +
     'catch (e) { console.log(op + " failed: " + e.message); }',
 );
 
