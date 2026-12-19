@@ -155,7 +155,7 @@ export function noiseOf(s: Style): { color: NoiseColor; top: string } | null {
   return { color, top: hz(s.noiseCut) };
 }
 
-export function readState(): State {
+export function readStoredState(): State {
   let raw: Partial<State> = {};
   try {
     raw = JSON.parse(readFileSync(stateFile, "utf8")) || {};
@@ -173,6 +173,12 @@ export function readState(): State {
     chime: { n: chime.n, k: chime.k ? 1 : 0 },
     changed: Number(raw.changed) || 0,
   };
+}
+
+export function readState(): State {
+  const state = readStoredState();
+  if (state.playing && Date.now() - state.changed > 10000 && !hostAlive()) return { ...state, playing: false };
+  return state;
 }
 
 export const allStyles = (state: State) => BUILT_IN.concat(customStyles(state.custom));
@@ -219,7 +225,7 @@ function startHost() {
   child.unref();
 }
 
-export function sync(state: State) {
+export function sync(state: State, start = state.playing) {
   const prefs = getPreferenceValues<Preferences>();
   const style = currentStyle(state);
   const text = JSON.stringify({
@@ -241,16 +247,17 @@ export function sync(state: State) {
     old = "";
   }
   if (old !== text) put(playerFile, text);
-  if (state.playing) startHost();
+  if (start) startHost();
 }
 
 export function writeState(patch: Partial<State>): State {
-  const old = readState();
+  const old = readStoredState();
+  const start = patch.playing !== undefined ? patch.playing : readState().playing;
   const next = { ...old, ...patch };
   next.volume = numv(next.volume);
   if (next.playing !== old.playing) next.changed = Date.now();
   put(stateFile, JSON.stringify(next));
-  sync(next);
+  sync(next, start);
   return next;
 }
 
@@ -266,10 +273,7 @@ export const refreshToggle = () => background("toggle", { refresh: true });
 
 export const refreshMenuBar = () => Promise.all([background("menu-bar"), refreshToggle()]);
 
-export function toggle() {
-  const state = readState();
-  return writeState({ playing: !(state.playing && hostAlive()) });
-}
+export const toggle = () => writeState({ playing: !readState().playing });
 
 export function reap(state: State) {
   if (state.playing || Date.now() - state.changed < 10000) return;

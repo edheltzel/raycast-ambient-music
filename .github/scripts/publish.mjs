@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdtempSync, readdirSync, renameSync, statSync } from "node:fs";
+import { linkSync, lstatSync, mkdtempSync, readdirSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -82,39 +82,49 @@ if (checkOnly) process.exit(0);
 
 const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
 const stash = mkdtempSync(join(tmpdir(), "ambient-music-publish-"));
+const flagged = new Map();
 const moved = [];
+let child = null;
+let cancelled = null;
 
 function restore() {
   while (moved.length) {
-    const { file, flagged } = moved.pop();
+    const file = moved.pop();
     const from = join(stash, file);
-    if (existsSync(join(root, file))) {
-      console.error("Not restoring " + file + ": a new one exists. Your copy is at " + from);
-      if (!flagged) git("update-index", "--no-skip-worktree", file);
-      continue;
+    const to = join(root, file);
+    try {
+      linkSync(from, to);
+      unlinkSync(from);
+    } catch {
+      console.error("Not restoring " + file + ". Your copy is at " + from);
     }
-    renameSync(from, join(root, file));
-    if (!flagged) git("update-index", "--no-skip-worktree", file);
   }
+  for (const [file, was] of flagged) if (!was) git("update-index", "--no-skip-worktree", file);
+  flagged.clear();
 }
+
+for (const sig of ["SIGINT", "SIGTERM"])
+  process.on(sig, () => {
+    cancelled = sig;
+    if (child) child.kill(sig);
+  });
 
 let code = 1;
 try {
   for (const file of aside) {
-    const flagged = git("ls-files", "-v", "--", file).stdout.startsWith("S ");
-    moved.push({ file, flagged });
+    flagged.set(file, /^[Ss] /.test(git("ls-files", "-v", "--", file).stdout));
     if (git("update-index", "--skip-worktree", file).status !== 0) throw new Error("git could not skip " + file);
     renameSync(join(root, file), join(stash, file));
+    moved.push(file);
   }
-  const child = spawn("npx", ["@raycast/api@latest", "publish"], { cwd: root, stdio: "inherit" });
-  const forward = (sig) => () => child.kill(sig);
-  process.on("SIGINT", forward("SIGINT"));
-  process.on("SIGTERM", forward("SIGTERM"));
-  code = await new Promise((done) => {
-    child.on("error", () => done(1));
-    child.on("close", (status) => done(status ?? 1));
-  });
+  if (!cancelled) {
+    child = spawn("npx", ["@raycast/api@latest", "publish"], { cwd: root, stdio: "inherit" });
+    code = await new Promise((done) => {
+      child.on("error", () => done(1));
+      child.on("close", (status) => done(status ?? 1));
+    });
+  }
 } finally {
   restore();
 }
-process.exit(code);
+process.exit(cancelled ? 130 : code);
