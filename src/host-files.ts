@@ -36,6 +36,7 @@ function run(argv) {
   view.loadHTMLStringBaseURL($(read(page)), $.NSURL.URLWithString("https://localhost/"));
 
   const done = function () {};
+  // systemUptime stands still while the Mac sleeps, so sleep never uses up the lease.
   const uptime = () => $.NSProcessInfo.processInfo.systemUptime;
   let seen = "";
   let asleep = null;

@@ -6,7 +6,6 @@ import { join, resolve } from "node:path";
 const root = resolve(process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : ".");
 const checkOnly = process.argv.includes("--check");
 
-// ray publish copies the whole extension folder, skipping only these names at every level.
 const RAY_SKIPS = [
   ".git",
   ".github",
@@ -37,7 +36,6 @@ const ALLOW = [
 
 const REQUIRED = ["package.json", "package-lock.json", "README.md", "assets/icon.png", "src/host-files.ts"];
 
-// Tracked in the GitHub repo but never part of the Store copy. They are moved aside while publishing.
 const REPO_ONLY = ["LICENSE", "todo.txt", "done.txt"];
 
 function walk(dir, base = "") {

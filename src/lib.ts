@@ -214,6 +214,7 @@ function hostPid(strict = false) {
           encoding: "utf8",
           timeout: 1500,
         });
+        // Match our exact command so a recycled pid is never mistaken for the helper or signalled.
         return command.startsWith("/usr/bin/osascript -l JavaScript " + hostFile + " ") ? pid : 0;
       } catch (e) {
         if ((e as { status?: number }).status === 1) return 0;
@@ -277,6 +278,7 @@ export function sync(state: State, start = state.playing) {
 const lockFile = join(dir, "lock");
 export function locked<T>(run: () => T): T {
   mkdirSync(dir, { recursive: true });
+  // Node has no flock. lockf locks the open file we pass as fd 3, so the lock lasts until closeSync or until this process dies.
   const fd = openSync(lockFile, "a+");
   try {
     const got = spawnSync("/usr/bin/lockf", ["-t", String(LOCK_WAIT_MS / 1000), "3"], {
