@@ -296,7 +296,7 @@ function writeLocked(patch: Partial<State>): State {
   const start = patch.playing !== undefined ? patch.playing : readState().playing;
   const next = { ...old, ...patch };
   next.volume = numv(next.volume);
-  if (next.playing !== old.playing) next.changed = Date.now();
+  if (patch.changed === undefined && next.playing !== old.playing) next.changed = Date.now();
   put(stateFile, JSON.stringify(next));
   const live = { ...next, playing: start };
   try {
@@ -339,12 +339,13 @@ function bootLocked(autoplay: boolean): { state: State; error?: string } {
     const stored = readStoredState();
     stuck(stored);
     reap(stored);
-    if (stored.playing && !hostAlive() && !autoplay) return { state: writeLocked({ playing: false }) };
+    if (stored.playing && !hostAlive() && !autoplay)
+      return { state: writeLocked({ playing: false, changed: stored.changed }) };
     const start = stored.playing && (autoplay || hostAlive());
     try {
       sync(stored, start);
     } catch (e) {
-      const state = writeLocked({ playing: false });
+      const state = writeLocked({ playing: false, changed: stored.changed });
       return { state, error: e instanceof Error ? e.message : String(e) };
     }
     return { state: readState() };

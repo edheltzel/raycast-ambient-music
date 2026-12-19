@@ -88,6 +88,7 @@ let child = null;
 let cancelled = null;
 
 function restore() {
+  let failed = 0;
   while (moved.length) {
     const file = moved.pop();
     const from = join(stash, file);
@@ -96,11 +97,18 @@ function restore() {
       linkSync(from, to);
       unlinkSync(from);
     } catch {
+      failed++;
       console.error("Not restoring " + file + ". Your copy is at " + from);
     }
   }
-  for (const [file, was] of flagged) if (!was) git("update-index", "--no-skip-worktree", file);
+  for (const [file, was] of flagged) {
+    if (!was && git("update-index", "--no-skip-worktree", file).status !== 0) {
+      failed++;
+      console.error("Git still skips " + file + ". Run: git update-index --no-skip-worktree " + file);
+    }
+  }
   flagged.clear();
+  return failed;
 }
 
 for (const sig of ["SIGINT", "SIGTERM"])
@@ -110,6 +118,7 @@ for (const sig of ["SIGINT", "SIGTERM"])
   });
 
 let code = 1;
+let restoreFailures = 0;
 try {
   for (const file of aside) {
     flagged.set(file, /^[Ss] /.test(git("ls-files", "-v", "--", file).stdout));
@@ -126,6 +135,6 @@ try {
     });
   }
 } finally {
-  restore();
+  restoreFailures = restore();
 }
-process.exit(cancelled ? 130 : code);
+process.exit(cancelled ? 130 : code || (restoreFailures ? 2 : 0));
