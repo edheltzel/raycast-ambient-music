@@ -29,7 +29,7 @@ import {
   play,
   stop,
   passiveState,
-  toggleFavorite,
+  setFavorite,
 } from "./lib";
 import PlayLink from "./play-link";
 
@@ -121,7 +121,7 @@ export default function Command() {
                 title={fav ? "Remove from Favorites" : "Add to Favorites"}
                 icon={fav ? Icon.StarDisabled : Icon.Star}
                 shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
-                onAction={() => apply(() => toggleFavorite(s.id))}
+                onAction={() => apply(() => setFavorite(s.id, !fav))}
               />
               {on && state.playing ? null : (
                 <Action

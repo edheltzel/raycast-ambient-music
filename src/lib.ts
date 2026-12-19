@@ -302,8 +302,8 @@ function writeLocked(patch: Partial<State>): State {
   try {
     sync(live, start);
   } catch (e) {
-    put(stateFile, JSON.stringify({ ...next, playing: false, changed: Date.now() }));
-    sync({ ...next, playing: false }, false);
+    put(stateFile, JSON.stringify({ ...old, playing: false, changed: Date.now() }));
+    sync({ ...old, playing: false }, false);
     throw e;
   }
   return live;
@@ -367,8 +367,6 @@ export const play = () => writeState({ playing: true });
 
 export const stop = () => writeState({ playing: false });
 
-export const toggle = () => writeState(() => ({ playing: !readState().playing }));
-
 export function reap(state: State) {
   if (state.playing || Date.now() - state.changed < 10000) return;
   const pid = hostPid(true);
@@ -404,15 +402,32 @@ export function silentBecause(state: State): string | null {
 export const summary = (state: State) =>
   state.playing ? "Now playing " + currentStyle(state).label + ". Press ↵ to stop" : "Music is off. Press ↵ to play";
 
-export const pick = (id: string) => writeState({ style: id, playing: true });
+export const pick = (id: string) =>
+  writeState((s) => {
+    requireStyle(s, id);
+    return { style: id, playing: true };
+  });
+
+export function requireStyle(state: State, id: string) {
+  if (!allStyles(state).some((s) => s.id === id)) throw new Error("No style with the id " + id);
+}
+
+export type ToggleResult = { state: State; skipped: boolean };
+
+export const toggleOnce = (debounceMs: number): ToggleResult =>
+  locked(() => {
+    const stored = readStoredState();
+    if (Date.now() - stored.changed < debounceMs) return { state: readState(), skipped: true };
+    return { state: writeLocked({ playing: !readState().playing }), skipped: false };
+  });
 
 export const setVolume = (v: number) => writeState({ volume: numv(v) });
 
 export const bumpVolume = (by: number) => writeState((s) => ({ volume: numv(s.volume + by) }));
 
-export function toggleFavorite(id: string) {
+export function setFavorite(id: string, on: boolean) {
   return writeState((s) => ({
-    favs: s.favs.indexOf(id) >= 0 ? s.favs.filter((x) => x !== id) : s.favs.concat([id]),
+    favs: on ? s.favs.filter((x) => x !== id).concat([id]) : s.favs.filter((x) => x !== id),
   }));
 }
 
