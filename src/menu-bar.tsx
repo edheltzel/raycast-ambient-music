@@ -21,6 +21,7 @@ import {
   noiseOf,
   pick,
   readState,
+  reap,
   refreshToggle,
   removeStyle,
   setVolume,
@@ -33,6 +34,7 @@ import {
 function boot(): State {
   const state = readState();
   stuck(state);
+  reap(state);
   if (state.playing && !hostAlive() && !getPreferenceValues<Preferences>().autoplay)
     return writeState({ playing: false });
   sync(state);

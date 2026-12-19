@@ -5,10 +5,13 @@ ObjC.import("CoreGraphics");
 function run(argv) {
   const dir = argv[0];
   const page = argv[1];
+  const leaseSeconds = Number(argv[2]) || 150;
+  const fadeSeconds = 3;
   const fm = $.NSFileManager.defaultManager;
   const pidFile = dir + "/host.pid";
   const playerFile = dir + "/player.json";
   const statusFile = dir + "/status.json";
+  const leaseFile = dir + "/lease";
   const pid = String($.NSProcessInfo.processInfo.processIdentifier);
   const read = (path) => {
     const s = $.NSString.stringWithContentsOfFileEncodingError(path, $.NSUTF8StringEncoding, null);
@@ -33,43 +36,55 @@ function run(argv) {
   view.loadHTMLStringBaseURL($(read(page)), $.NSURL.URLWithString("https://localhost/"));
 
   const done = function () {};
+  const uptime = () => $.NSProcessInfo.processInfo.systemUptime;
   let seen = "";
   let asleep = null;
-  let idle = 0;
   let loaded = false;
-  let n = 0;
   let live = false;
+  let n = 0;
+  let leaseSeen = read(leaseFile);
+  let leaseAt = uptime();
+  let stopAt = 0;
   for (;;) {
     $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.1));
     n++;
-    if (read(pidFile).trim() !== pid) break;
+    if (n % 10 === 0) {
+      if (read(pidFile).trim() !== pid) break;
+      const lease = read(leaseFile);
+      if (lease !== leaseSeen) {
+        leaseSeen = lease;
+        leaseAt = uptime();
+      }
+      if (uptime() - leaseAt > leaseSeconds) break;
+      write(statusFile, JSON.stringify({ pid: Number(pid), at: Date.now(), page: ObjC.unwrap(view.title) || "" }));
+    }
     if (!loaded) {
       if (view.loading) continue;
       loaded = true;
     }
-    const raw = read(playerFile);
-    if (!raw) break;
-    const sleeping = !!$.CGDisplayIsAsleep($.CGMainDisplayID());
-    if (raw !== seen || sleeping !== asleep) {
-      seen = raw;
-      asleep = sleeping;
-      let p = null;
-      try {
-        p = JSON.parse(raw);
-      } catch (e) {
-        p = null;
+    if (n % 3 === 0) {
+      const raw = read(playerFile);
+      if (!raw) break;
+      const sleeping = !!$.CGDisplayIsAsleep($.CGMainDisplayID());
+      if (raw !== seen || sleeping !== asleep) {
+        seen = raw;
+        asleep = sleeping;
+        let p = null;
+        try {
+          p = JSON.parse(raw);
+        } catch (e) {
+          p = null;
+        }
+        if (p) {
+          p.away = !!p.pauseAway && sleeping;
+          stopAt = p.playing ? 0 : stopAt || uptime();
+          live = !!p.playing && !p.away;
+          view.evaluateJavaScriptCompletionHandler("window.__amb(" + JSON.stringify(p) + ");0", done);
+        }
       }
-      if (p) {
-        p.away = !!p.pauseAway && sleeping;
-        idle = p.playing ? 0 : idle || n;
-        live = !!p.playing && !p.away;
-        view.evaluateJavaScriptCompletionHandler("window.__amb(" + JSON.stringify(p) + ");0", done);
-      }
+      if (stopAt && uptime() - stopAt > fadeSeconds) break;
     }
     if (live || n % 10 === 0) view.evaluateJavaScriptCompletionHandler("window.__pump();0", done);
-    if (idle && n - idle > 3000) break;
-    if (n % 10 === 0)
-      write(statusFile, JSON.stringify({ pid: Number(pid), at: Date.now(), page: ObjC.unwrap(view.title) || "" }));
   }
   if (read(pidFile).trim() === pid) fm.removeItemAtPathError(pidFile, null);
   fm.removeItemAtPathError(statusFile, null);

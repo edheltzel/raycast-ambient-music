@@ -68,6 +68,11 @@ const stateFile = join(dir, "state.json");
 const playerFile = join(dir, "player.json");
 const pidFile = join(dir, "host.pid");
 const statusFile = join(dir, "status.json");
+const leaseFile = join(dir, "lease");
+const hostFile = join(dir, "host.js");
+const pageFile = join(dir, "player.html");
+
+export const LEASE_SECONDS = 150;
 
 const DEFAULTS: State = {
   playing: false,
@@ -183,24 +188,30 @@ function put(file: string, text: string) {
   renameSync(tmp, file);
 }
 
-export function hostAlive() {
+function hostPid() {
   try {
     const pid = Number(readFileSync(pidFile, "utf8").trim());
-    if (!pid) return false;
+    if (!pid) return 0;
     process.kill(pid, 0);
-    return true;
+    const command = execFileSync("/bin/ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8", timeout: 1500 });
+    return command.includes(hostFile) ? pid : 0;
   } catch {
-    return false;
+    return 0;
   }
 }
 
+export const hostAlive = () => hostPid() > 0;
+
+export function renewLease() {
+  put(leaseFile, String(Date.now()));
+}
+
 function startHost() {
+  renewLease();
   if (hostAlive()) return;
-  const hostFile = join(dir, "host.js");
-  const pageFile = join(dir, "player.html");
   put(hostFile, HOST_JS);
   put(pageFile, PLAYER_HTML);
-  const child = spawn("/usr/bin/osascript", ["-l", "JavaScript", hostFile, dir, pageFile], {
+  const child = spawn("/usr/bin/osascript", ["-l", "JavaScript", hostFile, dir, pageFile, String(LEASE_SECONDS)], {
     detached: true,
     stdio: "ignore",
   });
@@ -256,6 +267,12 @@ export const refreshToggle = () => background("toggle", { refresh: true });
 export const refreshMenuBar = () => Promise.all([background("menu-bar"), refreshToggle()]);
 
 export const toggle = () => writeState({ playing: !readState().playing });
+
+export function reap(state: State) {
+  if (state.playing || Date.now() - state.changed < 10000) return;
+  const pid = hostPid();
+  if (pid) process.kill(pid, "SIGTERM");
+}
 
 export function stuck(state: State) {
   if (state.playing || Date.now() - state.changed < 8000 || !hostAlive()) return false;

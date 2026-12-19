@@ -78,7 +78,7 @@ For Claude Code, call `working` from a `UserPromptSubmit` hook, `done` from a `S
 
 ## How it works
 
-Raycast extensions cannot play generated sound themselves. The extension starts a small hidden helper (run by the `osascript` that ships with macOS) which loads the sound engine in an invisible web view. Commands write what should play to a file in the extension's support folder and the helper follows it. The helper stays ready for 5 minutes after the music stops, so Play is instant, then quits by itself.
+Raycast extensions cannot play generated sound themselves. The extension starts a small hidden helper (run by the `osascript` that ships with macOS) which loads the sound engine in an invisible web view. Commands write what should play to a file in the extension's support folder and the helper follows it. Every Ambient Music command and the menu bar renew a short lease while music plays. The helper quits within about 3 seconds of Stop, and on its own 2.5 minutes after the last renewal, so nothing is left running if you quit Raycast or disable the extension. Keep the Ambient Music Player in your menu bar so the music keeps its lease.
 
 ## License
 
