@@ -1,6 +1,6 @@
 import { build } from "esbuild";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,6 +75,16 @@ check(
   "playing=" + player.playing,
 );
 check("helper is gone after the race", helpers().length === 0, "helpers=" + helpers().length);
+
+mkdirSync(join(support, "lock"), { recursive: true });
+writeFileSync(join(support, "lock", "owner"), "999999:dead");
+const began = Date.now();
+const afterCrash = await run("volume");
+check(
+  "a lock left by a dead process is taken at once",
+  Date.now() - began < 1500,
+  afterCrash + " in " + (Date.now() - began) + "ms",
+);
 
 spawnSync("pkill", ["-f", join(support, "host.js")]);
 process.exit(failed ? 1 : 0);

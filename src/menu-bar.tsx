@@ -16,34 +16,21 @@ import {
   Style,
   currentStyle,
   grouped,
-  hostAlive,
   linkOf,
   noiseOf,
   pick,
   readState,
-  readStoredState,
-  reap,
   refreshToggle,
   removeStyle,
   setVolume,
-  stuck,
-  sync,
   toggle,
-  writeState,
+  bootState,
 } from "./lib";
 
 function boot(): State {
-  const state = readStoredState();
-  stuck(state);
-  reap(state);
-  if (state.playing && !hostAlive() && !getPreferenceValues<Preferences>().autoplay)
-    return writeState({ playing: false });
-  try {
-    sync(state);
-  } catch {
-    return writeState({ playing: false });
-  }
-  return readState();
+  const { state, error } = bootState(!!getPreferenceValues<Preferences>().autoplay);
+  if (error) showToast({ style: Toast.Style.Failure, title: "Could not start the music", message: error });
+  return state;
 }
 
 const about = (s: Style) => {

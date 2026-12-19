@@ -76,7 +76,7 @@ const pageFile = join(dir, "player.html");
 export const LEASE_SECONDS = 150;
 const LOCK_WAIT_MS = 3000;
 const LOCK_STALE_MS = 10000;
-const START_CHECK_MS = 500;
+const START_CHECK_MS = 400;
 
 export class HelperError extends Error {}
 
@@ -233,32 +233,8 @@ function startHost() {
   if (child.pid) put(pidFile, String(child.pid));
   child.unref();
   pause(START_CHECK_MS);
+  for (let tries = 0; tries < 3 && !hostAlive(); tries++) pause(100);
   if (!hostAlive()) throw new HelperError("The audio helper stopped right after it started. Try again.");
-}
-
-function locked<T>(run: () => T): T {
-  mkdirSync(dir, { recursive: true });
-  const until = Date.now() + LOCK_WAIT_MS;
-  for (;;) {
-    try {
-      mkdirSync(lockDir);
-      break;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-      try {
-        if (Date.now() - statSync(lockDir).mtimeMs > LOCK_STALE_MS) rmSync(lockDir, { recursive: true, force: true });
-      } catch {
-        continue;
-      }
-      if (Date.now() > until) throw new HelperError("Another Ambient Music command is busy. Try again.");
-      pause(25);
-    }
-  }
-  try {
-    return run();
-  } finally {
-    rmSync(lockDir, { recursive: true, force: true });
-  }
 }
 
 export function sync(state: State, start = state.playing) {
@@ -286,25 +262,107 @@ export function sync(state: State, start = state.playing) {
   if (start) startHost();
 }
 
-export function writeState(patch: Partial<State>): State {
-  return locked(() => {
-    const old = readStoredState();
-    const start = patch.playing !== undefined ? patch.playing : readState().playing;
-    const next = { ...old, ...patch };
-    next.volume = numv(next.volume);
-    if (next.playing !== old.playing) next.changed = Date.now();
-    put(stateFile, JSON.stringify(next));
-    const live = { ...next, playing: start };
+const ownerOf = () => {
+  try {
+    return readFileSync(join(lockDir, "owner"), "utf8");
+  } catch {
+    return "";
+  }
+};
+
+const alivePid = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+};
+
+function takeStale(owner: string) {
+  const pid = Number(owner.split(":")[0]);
+  let age = 0;
+  try {
+    age = Date.now() - statSync(lockDir).mtimeMs;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw e;
+  }
+  if (age < LOCK_STALE_MS && (!pid || alivePid(pid))) return;
+  const grave = lockDir + ".stale-" + process.pid + "-" + Date.now();
+  try {
+    renameSync(lockDir, grave);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw e;
+  }
+  rmSync(grave, { recursive: true, force: true });
+}
+
+function locked<T>(run: () => T): T {
+  mkdirSync(dir, { recursive: true });
+  const token = process.pid + ":" + Math.random().toString(36).slice(2);
+  const until = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
     try {
-      sync(live, start);
+      mkdirSync(lockDir);
+      writeFileSync(join(lockDir, "owner"), token);
+      break;
     } catch (e) {
-      if (e instanceof HelperError) {
-        put(stateFile, JSON.stringify({ ...next, playing: false, changed: Date.now() }));
-        sync({ ...next, playing: false }, false);
-      }
-      throw e;
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
     }
-    return live;
+    takeStale(ownerOf());
+    if (Date.now() > until) throw new HelperError("Another Ambient Music command is busy. Try again.");
+    pause(25);
+  }
+  try {
+    return run();
+  } finally {
+    if (ownerOf() === token) rmSync(lockDir, { recursive: true, force: true });
+  }
+}
+
+function writeLocked(patch: Partial<State>): State {
+  const old = readStoredState();
+  const start = patch.playing !== undefined ? patch.playing : readState().playing;
+  const next = { ...old, ...patch };
+  next.volume = numv(next.volume);
+  if (next.playing !== old.playing) next.changed = Date.now();
+  put(stateFile, JSON.stringify(next));
+  const live = { ...next, playing: start };
+  try {
+    sync(live, start);
+  } catch (e) {
+    put(stateFile, JSON.stringify({ ...next, playing: false, changed: Date.now() }));
+    sync({ ...next, playing: false }, false);
+    throw e;
+  }
+  return live;
+}
+
+export const writeState = (patch: Partial<State>): State => locked(() => writeLocked(patch));
+
+export const passiveState = (): State =>
+  locked(() => {
+    const state = readState();
+    sync(state, state.playing);
+    return state;
+  });
+
+export function bootState(autoplay: boolean): { state: State; error?: string } {
+  return locked(() => {
+    const stored = readStoredState();
+    stuck(stored);
+    reap(stored);
+    if (stored.playing && !hostAlive() && !autoplay) return { state: writeLocked({ playing: false }) };
+    const start = stored.playing && (autoplay || hostAlive());
+    try {
+      sync(stored, start);
+    } catch (e) {
+      const state = writeLocked({ playing: false });
+      return { state, error: e instanceof Error ? e.message : String(e) };
+    }
+    return { state: readState() };
   });
 }
 

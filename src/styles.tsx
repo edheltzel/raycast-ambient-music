@@ -26,7 +26,7 @@ import {
   refreshMenuBar,
   removeStyle,
   setVolume,
-  sync,
+  passiveState,
   toggle,
   toggleFavorite,
 } from "./lib";
@@ -41,9 +41,7 @@ const ICONS: Record<string, Icon> = {
 };
 
 function boot() {
-  const state = readState();
-  sync(state);
-  return state;
+  return passiveState();
 }
 
 export default function Command() {
