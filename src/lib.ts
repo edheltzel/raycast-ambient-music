@@ -342,31 +342,29 @@ export function bootState(autoplay: boolean): Boot {
   }
 }
 
-function helperPage(): { done?: boolean; session?: number; level?: number[] } | null {
+function mediaFinished(stored: State) {
   try {
     const status = JSON.parse(readFileSync(statusFile, "utf8"));
-    return Date.now() - status.at < 5000 ? JSON.parse(status.page) : null;
+    const page = JSON.parse(status.page);
+    return Date.now() - status.at < 5000 && page.done === true && page.session === stored.session;
   } catch {
-    return null;
+    return false;
   }
 }
-
-const mediaFinished = (stored: State) => {
-  const page = helperPage();
-  return !!page && page.done === true && page.session === stored.session;
-};
 
 function bootLocked(autoplay: boolean): Boot {
   return locked(() => {
     const stored = readStoredState();
-    const stop = () => writeLocked({ playing: false, changed: stored.changed });
+    const stopPlayback = () => writeLocked({ playing: false, changed: stored.changed });
     stuck(stored);
     reap(stored);
-    if (stored.playing && (hostAlive() ? mediaFinished(stored) : !autoplay)) return { state: stop(), reconciled: true };
+    if (stored.playing && hostAlive() && mediaFinished(stored)) return { state: stopPlayback(), reconciled: true };
+    if (stored.playing && !hostAlive() && !autoplay) return { state: stopPlayback(), reconciled: true };
+    const start = stored.playing && (autoplay || hostAlive());
     try {
-      sync(stored);
+      sync(stored, start);
     } catch (e) {
-      return { state: stop(), error: e instanceof Error ? e.message : String(e), reconciled: true };
+      return { state: stopPlayback(), error: e instanceof Error ? e.message : String(e), reconciled: true };
     }
     return { state: readState(), reconciled: false };
   });
@@ -396,7 +394,14 @@ function reap(state: State) {
 
 function stuck(state: State) {
   if (state.playing || Date.now() - state.changed < 8000 || !hostAlive()) return;
-  if ((helperPage()?.level ?? []).some((v) => v > 0)) put(pidFile, "0");
+  try {
+    const status = JSON.parse(readFileSync(statusFile, "utf8"));
+    const level: number[] = JSON.parse(status.page).level || [];
+    if (Date.now() - status.at > 5000 || !level.some((v) => v > 0)) return;
+  } catch {
+    return;
+  }
+  put(pidFile, "0");
 }
 
 export const showFailure = (title: string, e: unknown) =>
