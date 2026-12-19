@@ -8,7 +8,15 @@ export default async function Command(props: LaunchProps<{ launchContext: { refr
   }
   const before = readState();
   const again = Date.now() - before.changed < 1200;
-  const state = again ? before : toggle();
+  let state = before;
+  if (!again) {
+    try {
+      state = toggle();
+    } catch (e) {
+      await showHUD(e instanceof Error ? e.message : String(e));
+      return;
+    }
+  }
   await updateCommandMetadata({ subtitle: summary(state) });
   if (!again) await refreshMenuBar();
   const why = silentBecause(state);

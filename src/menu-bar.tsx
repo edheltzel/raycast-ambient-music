@@ -38,7 +38,11 @@ function boot(): State {
   reap(state);
   if (state.playing && !hostAlive() && !getPreferenceValues<Preferences>().autoplay)
     return writeState({ playing: false });
-  sync(state);
+  try {
+    sync(state);
+  } catch {
+    return writeState({ playing: false });
+  }
   return readState();
 }
 
@@ -67,8 +71,17 @@ export default function Command() {
   const near = Math.round(state.volume / 10) * 10;
   const muted = state.playing && state.volume === 0;
   const title = prefs.menuBarTitle === "name" && state.playing ? cur.label : undefined;
-  const apply = (next: State) => {
-    setState(next);
+  const apply = (make: () => State) => {
+    try {
+      setState(make());
+    } catch (e) {
+      setState(readState());
+      showToast({
+        style: Toast.Style.Failure,
+        title: "Could not play",
+        message: e instanceof Error ? e.message : String(e),
+      });
+    }
     refreshToggle();
   };
 
@@ -82,13 +95,13 @@ export default function Command() {
         <MenuBarExtra.Item
           icon={state.playing ? Icon.Stop : Icon.Play}
           title={state.playing ? "Stop Music" : "Play " + cur.label}
-          onAction={() => apply(toggle())}
+          onAction={() => apply(() => toggle())}
         />
         {muted ? (
           <MenuBarExtra.Item
             icon={Icon.SpeakerOff}
             title="Volume Is 0%: Turn It Up to 30%"
-            onAction={() => apply(setVolume(30))}
+            onAction={() => apply(() => setVolume(30))}
           />
         ) : null}
         <MenuBarExtra.Submenu icon={Icon.SpeakerOn} title={"Volume: " + state.volume + "%"}>
@@ -97,7 +110,7 @@ export default function Command() {
               key={v}
               icon={v === near ? Icon.Checkmark : undefined}
               title={v + "%"}
-              onAction={() => apply(setVolume(v))}
+              onAction={() => apply(() => setVolume(v))}
             />
           ))}
         </MenuBarExtra.Submenu>
@@ -113,13 +126,13 @@ export default function Command() {
               icon={s.id === cur.id ? (state.playing ? Icon.Waveform : Icon.Checkmark) : undefined}
               title={s.label}
               tooltip={about(s)}
-              onAction={() => apply(pick(s.id))}
+              onAction={() => apply(() => pick(s.id))}
               alternate={
                 s.group === "Yours" && g.name === "Yours" ? (
                   <MenuBarExtra.Item
                     icon={Icon.Trash}
                     title={"Remove " + s.label}
-                    onAction={() => apply(removeStyle(s.id))}
+                    onAction={() => apply(() => removeStyle(s.id))}
                   />
                 ) : undefined
               }

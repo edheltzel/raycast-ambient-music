@@ -1,6 +1,6 @@
 import { environment, getPreferenceValues, launchCommand, LaunchType } from "@raycast/api";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HOST_JS, PLAYER_HTML } from "./host-files";
 import { BUILT_IN } from "./styles-data";
@@ -69,10 +69,18 @@ const playerFile = join(dir, "player.json");
 const pidFile = join(dir, "host.pid");
 const statusFile = join(dir, "status.json");
 const leaseFile = join(dir, "lease");
+const lockDir = join(dir, "lock");
 const hostFile = join(dir, "host.js");
 const pageFile = join(dir, "player.html");
 
 export const LEASE_SECONDS = 150;
+const LOCK_WAIT_MS = 3000;
+const LOCK_STALE_MS = 10000;
+const START_CHECK_MS = 500;
+
+export class HelperError extends Error {}
+
+const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 const DEFAULTS: State = {
   playing: false,
@@ -224,6 +232,33 @@ function startHost() {
   child.on("error", () => {});
   if (child.pid) put(pidFile, String(child.pid));
   child.unref();
+  pause(START_CHECK_MS);
+  if (!hostAlive()) throw new HelperError("The audio helper stopped right after it started. Try again.");
+}
+
+function locked<T>(run: () => T): T {
+  mkdirSync(dir, { recursive: true });
+  const until = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    try {
+      mkdirSync(lockDir);
+      break;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      try {
+        if (Date.now() - statSync(lockDir).mtimeMs > LOCK_STALE_MS) rmSync(lockDir, { recursive: true, force: true });
+      } catch {
+        continue;
+      }
+      if (Date.now() > until) throw new HelperError("Another Ambient Music command is busy. Try again.");
+      pause(25);
+    }
+  }
+  try {
+    return run();
+  } finally {
+    rmSync(lockDir, { recursive: true, force: true });
+  }
 }
 
 export function sync(state: State, start = state.playing) {
@@ -252,15 +287,25 @@ export function sync(state: State, start = state.playing) {
 }
 
 export function writeState(patch: Partial<State>): State {
-  const old = readStoredState();
-  const start = patch.playing !== undefined ? patch.playing : readState().playing;
-  const next = { ...old, ...patch };
-  next.volume = numv(next.volume);
-  if (next.playing !== old.playing) next.changed = Date.now();
-  put(stateFile, JSON.stringify(next));
-  const live = { ...next, playing: start };
-  sync(live, start);
-  return live;
+  return locked(() => {
+    const old = readStoredState();
+    const start = patch.playing !== undefined ? patch.playing : readState().playing;
+    const next = { ...old, ...patch };
+    next.volume = numv(next.volume);
+    if (next.playing !== old.playing) next.changed = Date.now();
+    put(stateFile, JSON.stringify(next));
+    const live = { ...next, playing: start };
+    try {
+      sync(live, start);
+    } catch (e) {
+      if (e instanceof HelperError) {
+        put(stateFile, JSON.stringify({ ...next, playing: false, changed: Date.now() }));
+        sync({ ...next, playing: false }, false);
+      }
+      throw e;
+    }
+    return live;
+  });
 }
 
 async function background(name: string, context?: Record<string, boolean>) {

@@ -5,7 +5,9 @@ import {
   Color,
   Icon,
   List,
+  Toast,
   confirmAlert,
+  showToast,
   openExtensionPreferences,
   Keyboard,
 } from "@raycast/api";
@@ -49,8 +51,17 @@ export default function Command() {
   const [filter, setFilter] = useState("all");
   const cur = currentStyle(state);
 
-  const apply = (next: State) => {
-    setState(next);
+  const apply = (make: () => State) => {
+    try {
+      setState(make());
+    } catch (e) {
+      setState(readState());
+      showToast({
+        style: Toast.Style.Failure,
+        title: "Could not play",
+        message: e instanceof Error ? e.message : String(e),
+      });
+    }
     refreshMenuBar();
   };
   const reload = () => setState(readState());
@@ -66,7 +77,7 @@ export default function Command() {
       title: "Remove " + s.label + "?",
       primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
     });
-    if (ok) apply(removeStyle(s.id));
+    if (ok) apply(() => removeStyle(s.id));
   }
 
   const item = (s: Style, group: string) => {
@@ -103,22 +114,22 @@ export default function Command() {
           <ActionPanel>
             <ActionPanel.Section>
               {on && state.playing ? (
-                <Action title="Stop Music" icon={Icon.Stop} onAction={() => apply(toggle())} />
+                <Action title="Stop Music" icon={Icon.Stop} onAction={() => apply(() => toggle())} />
               ) : (
-                <Action title={"Play " + s.label} icon={Icon.Play} onAction={() => apply(pick(s.id))} />
+                <Action title={"Play " + s.label} icon={Icon.Play} onAction={() => apply(() => pick(s.id))} />
               )}
               <Action
                 title={fav ? "Remove from Favorites" : "Add to Favorites"}
                 icon={fav ? Icon.StarDisabled : Icon.Star}
                 shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
-                onAction={() => apply(toggleFavorite(s.id))}
+                onAction={() => apply(() => toggleFavorite(s.id))}
               />
               {on && state.playing ? null : (
                 <Action
                   title={state.playing ? "Stop Music" : "Play " + cur.label}
                   icon={state.playing ? Icon.Stop : Icon.Play}
                   shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
-                  onAction={() => apply(toggle())}
+                  onAction={() => apply(() => toggle())}
                 />
               )}
               {link ? <Action.OpenInBrowser url={link.href} shortcut={Keyboard.Shortcut.Common.Open} /> : null}
@@ -128,13 +139,13 @@ export default function Command() {
                 title="Volume up"
                 icon={Icon.SpeakerUp}
                 shortcut={{ modifiers: ["cmd"], key: "=" }}
-                onAction={() => apply(setVolume(state.volume + 5))}
+                onAction={() => apply(() => setVolume(state.volume + 5))}
               />
               <Action
                 title="Volume Down"
                 icon={Icon.SpeakerDown}
                 shortcut={{ modifiers: ["cmd"], key: "-" }}
-                onAction={() => apply(setVolume(state.volume - 5))}
+                onAction={() => apply(() => setVolume(state.volume - 5))}
               />
             </ActionPanel.Section>
             <ActionPanel.Section>
