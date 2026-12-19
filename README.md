@@ -23,15 +23,15 @@ Install **Ambient Music** from the Raycast Store, then run **Ambient Music Playe
 
 ## Commands
 
-| Command | What it does |
-|---|---|
-| Ambient Music Player | The player in the menu bar. |
-| Play or Stop Ambient Music | Plays or stops. Made for a hotkey. |
+| Command                     | What it does                                                  |
+| --------------------------- | ------------------------------------------------------------- |
+| Ambient Music Player        | The player in the menu bar.                                   |
+| Play or Stop Ambient Music  | Plays or stops. Made for a hotkey.                            |
 | Browse Ambient Music Styles | All styles with search, a noise filter, favorites and volume. |
-| Create Ambient Music Style | Writes a new style from a description. |
-| Play Audio Link | Adds a SoundCloud or audio link and plays it. |
-| Set Ambient Music Volume | Sets the volume, 0 to 100. |
-| Send Agent Signal | Tells the music an agent is working, done, or waiting. |
+| Create Ambient Music Style  | Writes a new style from a description.                        |
+| Play Audio Link             | Adds a SoundCloud or audio link and plays it.                 |
+| Set Ambient Music Volume    | Sets the volume, 0 to 100.                                    |
+| Send Agent Signal           | Tells the music an agent is working, done, or waiting.        |
 
 ## Describe your own
 
@@ -50,35 +50,35 @@ Raycast does not know what your coding agents are doing, so they report in with 
 open -g "raycast://extensions/edheltzel/ambient-music/agent-signal?arguments=%7B%22event%22%3A%22working%22%7D"
 ```
 
-| Event | Effect |
-|---|---|
-| `working` | The music gets livelier. |
-| `done` | The music calms down and a two-note chime plays. |
-| `waiting` | A three-note chime plays. |
+| Event     | Effect                                           |
+| --------- | ------------------------------------------------ |
+| `working` | The music gets livelier.                         |
+| `done`    | The music calms down and a two-note chime plays. |
+| `waiting` | A three-note chime plays.                        |
 
 For Claude Code, call `working` from a `UserPromptSubmit` hook, `done` from a `Stop` hook and `waiting` from a `Notification` hook.
 
 ## Sound quality
 
-| Setting | What changes |
-|---|---|
-| Performance | Lightest on your computer. Bells and hiss sound duller and the echo fades sooner. |
-| Balanced | The default. Close to full detail with a medium echo, at much less work. |
-| High quality | Full detail and the longest echo. Uses the most CPU and battery. |
+| Setting      | What changes                                                                      |
+| ------------ | --------------------------------------------------------------------------------- |
+| Performance  | Lightest on your computer. Bells and hiss sound duller and the echo fades sooner. |
+| Balanced     | The default. Close to full detail with a medium echo, at much less work.          |
+| High quality | Full detail and the longest echo. Uses the most CPU and battery.                  |
 
 ## What differs from the Empryo morph
 
-| Empryo | Raycast |
-|---|---|
-| Player strip above the message box or in the status bar | Menu bar item, with or without the style name |
-| Settings dialog | Extension preferences and Browse Ambient Music Styles |
-| Waves that move with the music | Not shown: a menu bar icon cannot animate |
-| Follows Empryo agents on its own | Agents report in through Send Agent Signal |
-| Pauses while the window is hidden | Pauses while the display is asleep |
+| Empryo                                                  | Raycast                                               |
+| ------------------------------------------------------- | ----------------------------------------------------- |
+| Player strip above the message box or in the status bar | Menu bar item, with or without the style name         |
+| Settings dialog                                         | Extension preferences and Browse Ambient Music Styles |
+| Waves that move with the music                          | Not shown: a menu bar icon cannot animate             |
+| Follows Empryo agents on its own                        | Agents report in through Send Agent Signal            |
+| Pauses while the window is hidden                       | Pauses while the display is asleep                    |
 
 ## How it works
 
-Raycast extensions cannot play generated sound themselves. The extension starts a small hidden helper (`assets/host.js`, run by the `osascript` that ships with macOS) which loads the sound engine (`assets/player.html`) in an invisible web view. Commands write what should play to a file in the extension's support folder and the helper follows it. The helper stays ready for 5 minutes after the music stops, so Play is instant, then quits by itself.
+Raycast extensions cannot play generated sound themselves. The extension starts a small hidden helper (run by the `osascript` that ships with macOS) which loads the sound engine in an invisible web view. Commands write what should play to a file in the extension's support folder and the helper follows it. The helper stays ready for 5 minutes after the music stops, so Play is instant, then quits by itself.
 
 ## License
 

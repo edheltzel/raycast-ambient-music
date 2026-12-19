@@ -2,6 +2,7 @@ import { environment, getPreferenceValues, launchCommand, LaunchType } from "@ra
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { HOST_JS, PLAYER_HTML } from "./host-files";
 import { BUILT_IN } from "./styles-data";
 
 export type Wave = "sine" | "triangle" | "sawtooth" | "square";
@@ -195,11 +196,14 @@ export function hostAlive() {
 
 function startHost() {
   if (hostAlive()) return;
-  const child = spawn(
-    "/usr/bin/osascript",
-    ["-l", "JavaScript", join(environment.assetsPath, "host.js"), dir, join(environment.assetsPath, "player.html")],
-    { detached: true, stdio: "ignore" },
-  );
+  const hostFile = join(dir, "host.js");
+  const pageFile = join(dir, "player.html");
+  put(hostFile, HOST_JS);
+  put(pageFile, PLAYER_HTML);
+  const child = spawn("/usr/bin/osascript", ["-l", "JavaScript", hostFile, dir, pageFile], {
+    detached: true,
+    stdio: "ignore",
+  });
   if (child.pid) put(pidFile, String(child.pid));
   child.unref();
 }
