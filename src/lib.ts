@@ -297,8 +297,9 @@ export function locked<T>(run: () => T): T {
 
 function writeLocked(patch: Partial<State>): State {
   const stored = readStoredState();
-  const old = stored.playing && hostAlive() && mediaFinished(stored) ? { ...stored, playing: false } : stored;
-  const wasLive = readState().playing;
+  const alive = hostAlive();
+  const old = stored.playing && alive && mediaFinished(stored) ? { ...stored, playing: false } : stored;
+  const wasLive = old.playing && alive;
   const start = patch.playing !== undefined ? patch.playing : wasLive;
   const next = { ...old, ...patch };
   next.volume = numv(next.volume);
@@ -327,11 +328,7 @@ export const writeState = (patch: Patch): State =>
 
 export const passiveState = (): State => {
   try {
-    return locked(() => {
-      const state = readState();
-      sync(state, state.playing);
-      return state;
-    });
+    return locked(() => writeLocked({}));
   } catch {
     return readState();
   }
