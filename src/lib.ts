@@ -1,6 +1,6 @@
 import { environment, getPreferenceValues, launchCommand, LaunchType } from "@raycast/api";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HOST_JS, PLAYER_HTML } from "./host-files";
 import { BUILT_IN } from "./styles-data";
@@ -69,13 +69,11 @@ const playerFile = join(dir, "player.json");
 const pidFile = join(dir, "host.pid");
 const statusFile = join(dir, "status.json");
 const leaseFile = join(dir, "lease");
-const lockDir = join(dir, "lock");
 const hostFile = join(dir, "host.js");
 const pageFile = join(dir, "player.html");
 
 export const LEASE_SECONDS = 150;
 const LOCK_WAIT_MS = 3000;
-const LOCK_STALE_MS = 10000;
 const START_CHECK_MS = 400;
 
 export class HelperError extends Error {}
@@ -202,7 +200,7 @@ function put(file: string, text: string) {
   renameSync(tmp, file);
 }
 
-function hostPid() {
+function hostPid(strict = false) {
   try {
     const pid = Number(readFileSync(pidFile, "utf8").trim());
     if (!pid) return 0;
@@ -218,7 +216,7 @@ function hostPid() {
         if ((e as { status?: number }).status === 1) return 0;
       }
     }
-    return pid;
+    return strict ? 0 : pid;
   } catch {
     return 0;
   }
@@ -276,14 +274,7 @@ export function sync(state: State, start = state.playing) {
   if (start) startHost();
 }
 
-const ownerOf = () => {
-  try {
-    return readFileSync(join(lockDir, "owner"), "utf8");
-  } catch {
-    return "";
-  }
-};
-
+const lockFile = join(dir, "lock");
 const alivePid = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -293,49 +284,40 @@ const alivePid = (pid: number) => {
   }
 };
 
-function takeDeadLock(owner: string) {
-  const pid = Number(owner.split(":")[0]);
-  if (!pid || alivePid(pid)) return;
-  const steal = lockDir + ".steal";
-  try {
-    mkdirSync(steal);
-  } catch (e) {
-    const code = (e as NodeJS.ErrnoException).code;
-    if (code !== "EEXIST") throw e;
-    try {
-      if (Date.now() - statSync(steal).mtimeMs > LOCK_STALE_MS) rmSync(steal, { recursive: true, force: true });
-    } catch {
-      return;
-    }
-    return;
-  }
-  try {
-    if (ownerOf() === owner) rmSync(lockDir, { recursive: true, force: true });
-  } finally {
-    rmSync(steal, { recursive: true, force: true });
+function sweepMarkers() {
+  for (const name of readdirSync(dir)) {
+    const m = name.match(/^lock\.held\.(\d+)\./);
+    if (m && !alivePid(Number(m[1]))) rmSync(join(dir, name), { force: true });
   }
 }
 
-function locked<T>(run: () => T): T {
+export function locked<T>(run: () => T): T {
   mkdirSync(dir, { recursive: true });
-  const token = process.pid + ":" + Math.random().toString(36).slice(2);
-  const until = Date.now() + LOCK_WAIT_MS;
-  for (;;) {
-    try {
-      mkdirSync(lockDir);
-      writeFileSync(join(lockDir, "owner"), token);
-      break;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+  sweepMarkers();
+  const marker = join(dir, "lock.held." + process.pid + "." + Math.random().toString(36).slice(2));
+  const child = spawn(
+    "/usr/bin/lockf",
+    ["-t", String(LOCK_WAIT_MS / 1000), lockFile, "/bin/sh", "-c", 'echo > "$0"; read _', marker],
+    { stdio: ["pipe", "ignore", "ignore"] },
+  );
+  child.on("error", () => {});
+  const release = () => {
+    child.stdin?.destroy();
+    child.kill("SIGTERM");
+    rmSync(marker, { force: true });
+  };
+  const until = Date.now() + LOCK_WAIT_MS + 300;
+  while (!existsSync(marker)) {
+    if (Date.now() > until) {
+      release();
+      throw new HelperError("Another Ambient Music command is busy. Try again.");
     }
-    takeDeadLock(ownerOf());
-    if (Date.now() > until) throw new HelperError("Another Ambient Music command is busy. Try again.");
-    pause(25);
+    pause(5);
   }
   try {
     return run();
   } finally {
-    if (ownerOf() === token) rmSync(lockDir, { recursive: true, force: true });
+    release();
   }
 }
 
@@ -412,8 +394,8 @@ export const toggle = () => writeState({ playing: !readState().playing });
 
 export function reap(state: State) {
   if (state.playing || Date.now() - state.changed < 10000) return;
-  const pid = hostPid();
-  if (pid) process.kill(pid, "SIGTERM");
+  const pid = hostPid(true);
+  if (Number.isInteger(pid) && pid > 1) process.kill(pid, "SIGTERM");
 }
 
 export function stuck(state: State) {

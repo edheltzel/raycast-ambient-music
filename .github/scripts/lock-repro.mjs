@@ -1,6 +1,6 @@
 import { build } from "esbuild";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,11 +29,11 @@ const support = join(work, "support");
 const worker = join(work, "worker.mjs");
 writeFileSync(
   worker,
-  'import { writeState, setVolume } from "' +
+  'import { writeState, setVolume, locked } from "' +
     bundle +
     '";' +
     "const [, , op] = process.argv;" +
-    'try { if (op === "play") writeState({ playing: true }); if (op === "stop") writeState({ playing: false }); if (op === "volume") setVolume(55); console.log(op + " ok"); }' +
+    'try { if (op === "play") writeState({ playing: true }); if (op === "stop") writeState({ playing: false }); if (op === "volume") setVolume(55); if (op === "volume61") setVolume(61); if (op === "hold") locked(() => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000)); console.log(op + " ok"); }' +
     'catch (e) { console.log(op + " failed: " + e.message); }',
 );
 
@@ -76,16 +76,26 @@ check(
 );
 check("helper is gone after the race", helpers().length === 0, "helpers=" + helpers().length);
 
-mkdirSync(join(support, "lock"), { recursive: true });
-writeFileSync(join(support, "lock", "owner"), "999999:dead");
+const holder = spawn("node", [worker, "hold"], { env, stdio: "ignore" });
+await sleep(1);
+holder.kill("SIGKILL");
 const began = Date.now();
-const afterCrash = await run("volume");
+const afterCrash = await run("volume61");
+const volume = JSON.parse(readFileSync(join(support, "state.json"), "utf8")).volume;
 check(
-  "a lock left by a dead process is taken at once",
-  afterCrash === "volume ok" &&
-    JSON.parse(readFileSync(join(support, "state.json"), "utf8")).volume === 55 &&
-    Date.now() - began < 1500,
-  afterCrash + " in " + (Date.now() - began) + "ms",
+  "a lock held by a killed process is free at once",
+  afterCrash === "volume61 ok" && volume === 61 && Date.now() - began < 1500,
+  afterCrash + ", volume=" + volume + " in " + (Date.now() - began) + "ms",
+);
+
+const blocker = spawn("node", [worker, "hold"], { env, stdio: "ignore" });
+await sleep(1);
+const busy = await run("volume");
+blocker.kill("SIGKILL");
+check(
+  "a live holder makes others wait, then fail with a message",
+  /failed: Another Ambient Music command is busy/.test(busy),
+  busy,
 );
 
 spawnSync("pkill", ["-f", join(support, "host.js")]);
