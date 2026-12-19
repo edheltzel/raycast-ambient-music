@@ -318,6 +318,7 @@ function writeLocked(patch: Partial<State>): State {
     sync({ ...old, playing: false }, false);
     throw e;
   }
+  if (old !== stored && !live.playing) void refreshToggle();
   return live;
 }
 
