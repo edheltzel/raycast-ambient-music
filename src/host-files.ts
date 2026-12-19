@@ -279,7 +279,7 @@ function engine(q) {
   };
 }
 (() => {
-  let eng = null, q = null, chimeN = null, frame = null, audio = null, src = '', vol = 30, kind = ''; let done = false;
+  let eng = null, q = null, chimeN = null, frame = null, audio = null, src = '', vol = 30, kind = ''; let done = false, sess = 0;
   const SC = 'https://w.soundcloud.com/player/?url=';
   const sendVol = () => {
     if (audio) audio.volume = Math.max(0, Math.min(1, vol / 100));
@@ -322,11 +322,12 @@ function engine(q) {
     const n = p.chime ? p.chime.n : 0;
     if (chimeN !== null && n !== chimeN && p.chimes) eng.chime(p.chime.k ? 1 : 0);
     chimeN = n;
+    if (p.session !== sess) { sess = p.session; media(null); }
     media(p.playing && !p.away ? p.link : null);
     sendVol();
   };
   let ticks = 0;
-  setInterval(() => { ticks++; document.title = JSON.stringify({ ticks, level: eng ? eng.level() : [0, 0, 0], link: !!src, done }); }, 500);
+  setInterval(() => { ticks++; document.title = JSON.stringify({ ticks, level: eng ? eng.level() : [0, 0, 0], link: !!src, done, session: sess }); }, 500);
 })();
 </script>
 </body>

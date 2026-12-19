@@ -47,6 +47,7 @@ export type State = {
   crew: number;
   chime: { n: number; k: number };
   changed: number;
+  session: number;
 };
 
 export type Link = { host: string; path: string; href: string; t: "sc" | "au"; src: string };
@@ -89,6 +90,7 @@ const DEFAULTS: State = {
   crew: 0,
   chime: { n: 0, k: 0 },
   changed: 0,
+  session: 0,
 };
 
 const ints = (s: unknown) =>
@@ -178,6 +180,7 @@ export function readStoredState(): State {
     crew: raw.crew ? 1 : 0,
     chime: { n: chime.n, k: chime.k ? 1 : 0 },
     changed: Number(raw.changed) || 0,
+    session: Number(raw.session) || 0,
   };
 }
 
@@ -262,6 +265,7 @@ export function sync(state: State, start = state.playing) {
     follow: prefs.followAgents !== false,
     chimes: prefs.chimes !== false,
     crew: state.crew,
+    session: state.session,
     chime: state.chime,
   });
   let old = "";
@@ -297,6 +301,11 @@ function writeLocked(patch: Partial<State>): State {
   const next = { ...old, ...patch };
   next.volume = numv(next.volume);
   if (patch.changed === undefined && next.playing !== old.playing) next.changed = Date.now();
+  if (
+    patch.session === undefined &&
+    (patch.playing === true || (patch.style !== undefined && patch.style !== old.style))
+  )
+    next.session = Date.now();
   put(stateFile, JSON.stringify(next));
   const live = { ...next, playing: start };
   try {
@@ -336,10 +345,11 @@ export function bootState(autoplay: boolean): Boot {
   }
 }
 
-function mediaFinished() {
+function mediaFinished(stored: State) {
   try {
     const status = JSON.parse(readFileSync(statusFile, "utf8"));
-    return Date.now() - status.at < 5000 && JSON.parse(status.page).done === true;
+    const page = JSON.parse(status.page);
+    return Date.now() - status.at < 5000 && page.done === true && page.session === stored.session;
   } catch {
     return false;
   }
@@ -350,8 +360,8 @@ function bootLocked(autoplay: boolean): Boot {
     const stored = readStoredState();
     stuck(stored);
     reap(stored);
-    if (stored.playing && hostAlive() && mediaFinished())
-      return { state: writeLocked({ playing: false }), reconciled: true };
+    if (stored.playing && hostAlive() && mediaFinished(stored))
+      return { state: writeLocked({ playing: false, changed: stored.changed }), reconciled: true };
     if (stored.playing && !hostAlive() && !autoplay)
       return { state: writeLocked({ playing: false, changed: stored.changed }), reconciled: true };
     const start = stored.playing && (autoplay || hostAlive());

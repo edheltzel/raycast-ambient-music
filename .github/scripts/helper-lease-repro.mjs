@@ -50,7 +50,7 @@ const link =
 const player = (playing) =>
   writeFileSync(
     join(dir, "player.json"),
-    JSON.stringify({ playing, style, volume: 0, quality: "light", link, crew: 0, chime: { n: 0, k: 0 } }),
+    JSON.stringify({ playing, style, volume: 0, quality: "light", link, session: 1, crew: 0, chime: { n: 0, k: 0 } }),
   );
 const lease = () => writeFileSync(join(dir, "lease"), String(Date.now()));
 const alive = (pid) => {
