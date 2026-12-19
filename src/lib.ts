@@ -221,6 +221,7 @@ function startHost() {
     detached: true,
     stdio: "ignore",
   });
+  child.on("error", () => {});
   if (child.pid) put(pidFile, String(child.pid));
   child.unref();
 }
@@ -257,8 +258,9 @@ export function writeState(patch: Partial<State>): State {
   next.volume = numv(next.volume);
   if (next.playing !== old.playing) next.changed = Date.now();
   put(stateFile, JSON.stringify(next));
-  sync(next, start);
-  return { ...next, playing: start };
+  const live = { ...next, playing: start };
+  sync(live, start);
+  return live;
 }
 
 async function background(name: string, context?: Record<string, boolean>) {
