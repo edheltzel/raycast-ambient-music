@@ -5,9 +5,7 @@ import {
   Color,
   Icon,
   List,
-  Toast,
   confirmAlert,
-  showToast,
   openExtensionPreferences,
   Keyboard,
 } from "@raycast/api";
@@ -29,6 +27,7 @@ import {
   play,
   stop,
   passiveState,
+  showFailure,
   setFavorite,
 } from "./lib";
 import PlayLink from "./play-link";
@@ -41,12 +40,8 @@ const ICONS: Record<string, Icon> = {
   Yours: Icon.Wand,
 };
 
-function boot() {
-  return passiveState();
-}
-
 export default function Command() {
-  const [state, setState] = useState<State>(boot);
+  const [state, setState] = useState<State>(passiveState);
   const [filter, setFilter] = useState("all");
   const cur = currentStyle(state);
 
@@ -55,11 +50,7 @@ export default function Command() {
       setState(make());
     } catch (e) {
       setState(readState());
-      showToast({
-        style: Toast.Style.Failure,
-        title: "Could not play",
-        message: e instanceof Error ? e.message : String(e),
-      });
+      showFailure("Could not play", e);
     }
     refreshMenuBar();
   };

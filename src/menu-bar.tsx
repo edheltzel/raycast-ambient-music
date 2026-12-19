@@ -6,8 +6,6 @@ import {
   launchCommand,
   open,
   openExtensionPreferences,
-  showToast,
-  Toast,
 } from "@raycast/api";
 import { useState } from "react";
 import {
@@ -21,6 +19,7 @@ import {
   pick,
   readState,
   refreshToggle,
+  showFailure,
   removeStyle,
   setVolume,
   play,
@@ -31,7 +30,7 @@ import {
 function boot(): State {
   const { state, error, reconciled } = bootState(!!getPreferenceValues<Preferences>().autoplay);
   if (reconciled) refreshToggle();
-  if (error) showToast({ style: Toast.Style.Failure, title: "Could not start the music", message: error });
+  if (error) showFailure("Could not start the music", error);
   return state;
 }
 
@@ -44,11 +43,7 @@ const run = async (name: string) => {
   try {
     await launchCommand({ name, type: LaunchType.UserInitiated });
   } catch (e) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not open the command",
-      message: e instanceof Error ? e.message : String(e),
-    });
+    await showFailure("Could not open the command", e);
   }
 };
 
@@ -65,11 +60,7 @@ export default function Command() {
       setState(make());
     } catch (e) {
       setState(readState());
-      showToast({
-        style: Toast.Style.Failure,
-        title: "Could not play",
-        message: e instanceof Error ? e.message : String(e),
-      });
+      showFailure("Could not play", e);
     }
     refreshToggle();
   };

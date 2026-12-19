@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { useState } from "react";
-import { addLink, currentStyle, refreshMenuBar } from "./lib";
+import { addLink, currentStyle, refreshMenuBar, showFailure } from "./lib";
 
 export default function PlayLink() {
   const [error, setError] = useState<string | undefined>();
@@ -19,11 +19,7 @@ export default function PlayLink() {
       await showToast({ style: Toast.Style.Success, title: "Playing " + currentStyle(made.state).label });
       pop();
     } catch (e) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not play the link",
-        message: e instanceof Error ? e.message : String(e),
-      });
+      await showFailure("Could not play the link", e);
     } finally {
       setBusy(false);
     }

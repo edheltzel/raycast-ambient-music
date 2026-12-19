@@ -1,4 +1,4 @@
-import { environment, getPreferenceValues, launchCommand, LaunchType } from "@raycast/api";
+import { environment, getPreferenceValues, launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -227,12 +227,8 @@ function hostPid(strict = false) {
 
 export const hostAlive = () => hostPid() > 0;
 
-export function renewLease() {
-  put(leaseFile, String(Date.now()));
-}
-
 function startHost() {
-  renewLease();
+  put(leaseFile, String(Date.now()));
   if (hostAlive()) return;
   put(hostFile, HOST_JS);
   put(pageFile, PLAYER_HTML);
@@ -314,8 +310,9 @@ function writeLocked(patch: Partial<State>): State {
   try {
     sync(live, start);
   } catch (e) {
-    put(stateFile, JSON.stringify({ ...old, playing: false }));
-    sync({ ...old, playing: false }, false);
+    const stopped = { ...old, playing: false };
+    put(stateFile, JSON.stringify(stopped));
+    sync(stopped, false);
     throw e;
   }
   if (old !== stored && !live.playing) void refreshToggle();
@@ -345,31 +342,31 @@ export function bootState(autoplay: boolean): Boot {
   }
 }
 
-function mediaFinished(stored: State) {
+function helperPage(): { done?: boolean; session?: number; level?: number[] } | null {
   try {
     const status = JSON.parse(readFileSync(statusFile, "utf8"));
-    const page = JSON.parse(status.page);
-    return Date.now() - status.at < 5000 && page.done === true && page.session === stored.session;
+    return Date.now() - status.at < 5000 ? JSON.parse(status.page) : null;
   } catch {
-    return false;
+    return null;
   }
 }
+
+const mediaFinished = (stored: State) => {
+  const page = helperPage();
+  return !!page && page.done === true && page.session === stored.session;
+};
 
 function bootLocked(autoplay: boolean): Boot {
   return locked(() => {
     const stored = readStoredState();
+    const stop = () => writeLocked({ playing: false, changed: stored.changed });
     stuck(stored);
     reap(stored);
-    if (stored.playing && hostAlive() && mediaFinished(stored))
-      return { state: writeLocked({ playing: false, changed: stored.changed }), reconciled: true };
-    if (stored.playing && !hostAlive() && !autoplay)
-      return { state: writeLocked({ playing: false, changed: stored.changed }), reconciled: true };
-    const start = stored.playing && (autoplay || hostAlive());
+    if (stored.playing && (hostAlive() ? mediaFinished(stored) : !autoplay)) return { state: stop(), reconciled: true };
     try {
-      sync(stored, start);
+      sync(stored);
     } catch (e) {
-      const state = writeLocked({ playing: false, changed: stored.changed });
-      return { state, error: e instanceof Error ? e.message : String(e), reconciled: true };
+      return { state: stop(), error: e instanceof Error ? e.message : String(e), reconciled: true };
     }
     return { state: readState(), reconciled: false };
   });
@@ -391,24 +388,19 @@ export const play = () => writeState({ playing: true });
 
 export const stop = () => writeState({ playing: false });
 
-export function reap(state: State) {
+function reap(state: State) {
   if (state.playing || Date.now() - state.changed < 10000) return;
   const pid = hostPid(true);
   if (Number.isInteger(pid) && pid > 1) process.kill(pid, "SIGTERM");
 }
 
-export function stuck(state: State) {
-  if (state.playing || Date.now() - state.changed < 8000 || !hostAlive()) return false;
-  try {
-    const status = JSON.parse(readFileSync(statusFile, "utf8"));
-    const level: number[] = JSON.parse(status.page).level || [];
-    if (Date.now() - status.at > 5000 || !level.some((v) => v > 0)) return false;
-  } catch {
-    return false;
-  }
-  put(pidFile, "0");
-  return true;
+function stuck(state: State) {
+  if (state.playing || Date.now() - state.changed < 8000 || !hostAlive()) return;
+  if ((helperPage()?.level ?? []).some((v) => v > 0)) put(pidFile, "0");
 }
+
+export const showFailure = (title: string, e: unknown) =>
+  showToast({ style: Toast.Style.Failure, title, message: e instanceof Error ? e.message : String(e) });
 
 export function silentBecause(state: State): string | null {
   if (!state.playing) return null;
