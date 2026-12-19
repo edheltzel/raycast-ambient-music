@@ -13,7 +13,9 @@ writeFileSync(
   'export const environment = { supportPath: process.env.SUPPORT, assetsPath: "" };' +
     "export const getPreferenceValues = () => ({});" +
     "export const launchCommand = async () => {};" +
-    "export const LaunchType = { Background: 0, UserInitiated: 1 };",
+    "export const LaunchType = { Background: 0, UserInitiated: 1 };" +
+    "export const showToast = async () => {};" +
+    "export const Toast = { Style: { Failure: 0 } };",
 );
 const bundle = join(work, "lib.mjs");
 await build({
